@@ -56,7 +56,7 @@ let today=day(),year=Number(today.slice(0,4));
 const dt=(s,full=false)=>new Date(s+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:full?'long':'short',year:'numeric'});
 const diff=s=>Math.round((Date.parse(s)-Date.parse(today))/86400000);
 let cars=[],wanted=localGet('auto');
-let trash=[],signed=null,ready=false,pendingCode='',idx=0,page='home',ft='all',q='',period='all',histPeriod='all',draftPic,draftY,toastTimer;
+let leaving=false,trash=[],signed=null,ready=false,pendingCode='',idx=0,page='home',ft='all',q='',period='all',histPeriod='all',draftPic,draftY,toastTimer;
 const car=()=>cars[idx], mileage=()=>Math.max(car().km,...car().entries.map(e=>e.km)),kmOf=c=>Math.max(c.km,...c.entries.map(e=>e.km)),sum=arr=>arr.reduce((v,e)=>v+e.cost,0),selected=p=>car().entries.filter(e=>p==='all'||e.date.startsWith(p));
 const sorted=a=>[...a].sort((a,b)=>b.date.localeCompare(a.date)||b.km-a.km||(b.at||0)-(a.at||0));
 function photo(c){
@@ -140,7 +140,7 @@ return '<div class="start"><div class="pic">'+photo({pic:0})+'</div><div class="
 function render(reset=true){
 idx=Math.max(0,Math.min(idx,cars.length-1));
 if(day()!==today){today=day();year=Number(today.slice(0,4))}
-if(signed===null||signed&&!ready){$('#head').hidden=$('#mobile').hidden=true;main.innerHTML='<div class="splash" role="status"><span class="logo"><i></i><i></i><i></i></span><p>Wczytuję…</p></div>';return}
+if(leaving||signed===null||signed&&!ready){$('#head').hidden=$('#mobile').hidden=true;main.innerHTML='<div class="splash" role="status"><span class="logo"><i></i><i></i><i></i></span><p>Wczytuję…</p></div>';return}
 $('#head').hidden=$('#mobile').hidden=!signed;
 if(!signed||!cars.length){if(signed)header();main.innerHTML=signed?emptyGarage():startPage();if(reset)window.scrollTo(0,0);return}
 header();
@@ -477,7 +477,7 @@ show('Wylogować?','<div class="stack"><p class="note">'+(ok?'Dane są bezpieczn
 }
 function deleteAccountForm(){
 const own=[...cars,...trash].filter(mine);
-form('Usunąć konto?','<p class="note">Konto i Twoje auta z całą historią ('+plural(own.length,'auto','auta','aut')+') znikną na zawsze, także u osób, którym je udostępniasz. Tego nie da się cofnąć. Auta udostępnione Ci przez innych zostaną u nich.</p>'+secret('Wpisz hasło, żeby potwierdzić','password','current-password'),async(d,b)=>{b.textContent='Usuwam…';await store.deleteAccount(d.password);localSet('auto',null);location.reload()},'Usuń konto na zawsze','','');
+form('Usunąć konto?','<p class="note">Konto i Twoje auta z całą historią ('+plural(own.length,'auto','auta','aut')+') znikną na zawsze, także u osób, którym je udostępniasz. Tego nie da się cofnąć. Auta udostępnione Ci przez innych zostaną u nich.</p>'+secret('Wpisz hasło, żeby potwierdzić','password','current-password'),async(d,b)=>{b.textContent='Usuwam…';leaving=true;try{await store.deleteAccount(d.password)}catch(x){leaving=false;render(false);throw x}localSet('auto',null);location.reload()},'Usuń konto na zawsze','','');
 $('dialog form [type=submit]').classList.add('danger')
 }
 function remove(kind,id){
@@ -537,7 +537,7 @@ case 'invite':inviteSheet(x,y);break;
 case 'kick':{const c=byId(x),p=c?.people.find(k=>k.uid===y);if(!p)break;show('Odebrać dostęp?','<div class="stack"><p class="note">'+esc(p.name)+' nie zobaczy już tego auta. Wpisy tej osoby zostaną. Niewykorzystane kody zaproszeń do tego auta stracą ważność.</p><div class="two">'+btn('share:'+x,'Anuluj','ghost')+btn('kickok:'+x+':'+y,'Odbierz','btn danger')+'</div></div>',c.name);break}
 case 'kickok':store.leave(x,y);dlg.close();notify('Odebrano dostęp');break;
 case 'join':joinForm(pendingCode);break;
-case 'logout':el.disabled=true;store.logout().finally(()=>{localSet('auto',null);location.reload()});break;
+case 'logout':leaving=true;dlg.close();render();store.logout().finally(()=>{localSet('auto',null);location.reload()});break;
 case 'login':loginForm();break;
 case 'newbase':registerForm();break;
 case 'rcat':{const on=el.classList.toggle('sel');el.setAttribute('aria-pressed',on);$('dialog form').oninput();break}

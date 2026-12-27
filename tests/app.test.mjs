@@ -116,7 +116,7 @@ if (FULL) {
     await b.tap('join'); await b.set('code', code); await b.ok(); await b.p.waitForFunction(() => document.querySelector('#error')?.textContent.length > 5); await b.tap('close');
   });
   await step('usunięcie na zawsze', async () => {
-    await a.tap('page:car'); await a.p.locator('#main .gcar', { hasText: 'Auto z kopii' }).locator('button[data-a^="editcar:"]').click(); await a.tapLike('delcar:'); await a.tapLike('delcarok:'); await a.tap('trash'); await a.tapLike('purge:'); await a.tapLike('purgeok:'); await a.gone('Kosz (');
+    await a.tap('page:car'); await a.p.locator('#main .gcar', { hasText: 'Auto z kopii' }).locator('button[data-a^="editcar:"]').click(); await a.tapLike('delcar:'); await a.tapLike('delcarok:'); await a.tap('trash'); await a.tapLike('purge:'); await a.tapLike('purgeok:'); await a.closed(); await a.gone('Kosz (');
   });
 }
 await step('aktualizacja bez utraty danych', async () => {
