@@ -115,10 +115,10 @@ function remLeft(e,km=mileage()){
 const byKm=nearKm(e,km),gap=byKm?e.km-km:diff(e.date);
 return !byKm?(gap===0?'Dzisiaj':gap===1?'Jutro':gap===-1?'Wczoraj':(gap>0?'Za ':'')+loc(Math.abs(gap))+' dni'+(gap<0?' temu':'')):(gap===0?'Teraz':(gap>0?'Za ':'')+loc(Math.abs(gap))+' km'+(gap<0?' po':''))
 }
-function reminder(e,c=car(),named=false){
+function reminder(e,c=car(),named=false,brief=false){
 const km=kmOf(c),gap=nearKm(e,km)?e.km-km:diff(e.date),color=gap<0?'#ff8b89':urgent(e,c)?'#ffc177':'#6de7c6';
 const left=remLeft(e,km);
-return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+(c.plate?' · '+esc(c.plate):'')+'</small>':'')+'<small>'+termText(e)+'</small>'+(e.place?'<small>'+esc(e.place)+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item');
+return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+(c.plate?' · '+esc(c.plate):'')+'</small>':'')+'<small>'+termText(e)+'</small>'+(e.place&&!brief?'<small>'+esc(e.place)+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item');
 }
 const reminders=()=>[...car().rem].sort((a,b)=>(Number(!!urgent(b))-Number(!!urgent(a)))||((a.date&&b.date)?(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')):a.date?-1:b.date?1:a.km-b.km));
 // Powiadomienia: ile minut przed terminem. Bez godziny liczymy od 9:00 w dniu terminu.
@@ -136,14 +136,14 @@ const c=car(), yr=String(year),total=sum(selected(yr));
 return '<section class="hero"><div class="view">'+photo(c)+'</div>'+btn('choose','<h1>'+esc(c.name)+'</h1>'+ic('down',25),'switch')+'<div class="model"><span>'+esc(c.engine)+(c.engine?sep:'')+c.year+'</span>'+(c.plate?btn('editcar:'+c.id,plate(c),'platebtn','Numer rejestracyjny '+c.plate+', edytuj'):btn('editcar:'+c.id,ic('plus',15)+'Dodaj nr rejestracyjny','addplate'))+'</div><div class="metrics">'+
 btn('mileage','<span>'+ic('speed',19)+'Przebieg</span><b>'+loc(mileage())+' <em>km</em></b>','metric')+
 btn('annual','<span>'+ic('wallet',18)+'Koszty w '+yr+'</span><b>'+loc(total/100,total%100?2:0)+' <em>zł</em></b>','metric')+'</div>'+addButton()+
-'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section>'+otherAlerts()+'<div class="columns">'+
+'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+
 section('Ostatnie wpisy','Cała historia','page:book',sorted(c.entries).slice(0,4).map(record).join('')||empty('Brak wpisów','entry','Dodaj pierwszy wpis'))+
-section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(e=>reminder(e)).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next')+'</div>';
+section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(e=>reminder(e)).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next')+otherAlerts()+'</div>';
 }
 /** Zbliżające się terminy pozostałych aut, żeby żaden nie umknął. */
 function otherAlerts(){
 const l=allTerms().filter(t=>t.c!==car()&&urgent(t.e,t.c));if(!l.length)return '';
-return '<section class="alerts"><div class="sectiontop"><h2>Terminy innych aut</h2>'+btn('remall',l.length>2?'Wszystkie ('+l.length+')':'Wszystkie','txtbtn')+'</div><div class="panel">'+l.slice(0,2).map(t=>reminder(t.e,t.c,true)).join('')+'</div></section>'
+return '<section class="alerts"><div class="sectiontop"><h2>Terminy innych aut</h2>'+btn('remall',l.length>2?'Wszystkie ('+l.length+')':'Wszystkie','txtbtn')+'</div><div class="panel">'+l.slice(0,2).map(t=>reminder(t.e,t.c,true,true)).join('')+'</div></section>'
 }
 function termsPage(){
 const all=remAll&&cars.length>1,list=all?allTerms().map(t=>reminder(t.e,t.c,true)):reminders().map(e=>reminder(e));
