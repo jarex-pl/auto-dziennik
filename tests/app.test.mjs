@@ -1,0 +1,138 @@
+// Test całej aplikacji w przeglądarce: dwa „telefony”, lokalny emulator Firebase.
+import http from 'node:http';
+import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
+import { join, extname, normalize } from 'node:path';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const FULL = process.env.BEZ_BAZY !== '1'; // BEZ_BAZY=1: sam interfejs, gdy emulator Firestore jest niedostępny
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+let nextVersion = false;
+http.createServer((q, s) => {
+  let p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (p.endsWith('/')) p += 'index.html';
+  const f = join('www', p);
+  if (!existsSync(f) || !statSync(f).isFile()) { s.writeHead(404).end(); return; }
+  let body = readFileSync(f);
+  if (p === '/index.html') body = body.toString().replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080");
+  if (nextVersion && /(sw|js\/version)\.js$|version\.json$/.test(p)) body = body.toString().replaceAll('1.0.0', '9.9.9');
+  s.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream', 'cache-control': 'max-age=600' }).end(body);
+}).listen(5000, '127.0.0.1');
+
+mkdirSync('tests/zrzuty', { recursive: true });
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const URL0 = 'http://127.0.0.1:5000/', problems = [], WAIT = FULL ? 12000 : 25000;
+let passed = 0; const failed = [];
+const step = async (name, fn) => { const t = Date.now(); try { await fn(); passed++; console.log('OK   ' + name + ' (' + (Date.now() - t) + ' ms)'); } catch (e) { failed.push(name); console.log('::error::BŁĄD ' + name + ': ' + String(e.message).split('\n').slice(0, 6).join(' | ')); for (const x of phones) { await x.shot('blad-' + failed.length + '-' + x.name); if (await x.p.evaluate(() => document.querySelector('#dialog').open).catch(() => false)) await x.p.evaluate(() => document.querySelector('#dialog').close()); } } };
+const phones = [];
+async function phone(name, url = URL0) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pl-PL', timezoneId: 'Europe/Warsaw', hasTouch: true, reducedMotion: 'reduce', acceptDownloads: true });
+  const p = await ctx.newPage(); p.setDefaultTimeout(WAIT);
+  p.on('pageerror', (e) => problems.push(name + ': ' + e.message));
+  p.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource|Could not reach|WebChannel/.test(m.text())) problems.push(name + ' konsola: ' + m.text().slice(0, 300)); });
+  await p.goto(url);
+  const x = {
+    name, ctx, p,
+    tap: async (a) => { const open = await p.evaluate(() => document.querySelector('#dialog').open); await p.locator((open ? '#dialog ' : '') + `button[data-a="${a}"]:visible`).first().click(); },
+    tapLike: async (a) => { const open = await p.evaluate(() => document.querySelector('#dialog').open); await p.locator((open ? '#dialog ' : '') + `button[data-a^="${a}"]:visible`).first().click(); },
+    set: (n, v) => p.fill(`#dialog [name="${n}"]`, v),
+    ok: () => p.click('#dialog button[type=submit]'),
+    see: (t, s = '#main') => p.waitForFunction(([t, s]) => document.querySelector(s)?.innerText.replaceAll('\u00a0', ' ').includes(t), [t, s]),
+    gone: (t, s = '#main') => p.waitForFunction(([t, s]) => !document.querySelector(s)?.innerText.replaceAll('\u00a0', ' ').includes(t), [t, s]),
+    text: async (s = '#main') => (await p.innerText(s)).replaceAll('\u00a0', ' '),
+    closed: () => p.waitForFunction(() => !document.querySelector('#dialog').open),
+    shot: (n) => p.screenshot({ path: 'tests/zrzuty/' + n + '.png' }).catch(() => {})
+  };
+  phones.push(x); return x;
+}
+const stamp = Date.now(), mailA = `ola${stamp}@example.com`, mailB = `marek${stamp}@example.com`, PASS = 'test-haslo-123';
+const today = new Date(Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+const a = await phone('Ola'); let b, code;
+async function signUp(x, name, mail) { await x.tap('newbase'); await x.set('name', name); await x.set('email', mail); await x.set('password', PASS); await x.ok(); }
+
+await step('ekran startowy i nowe konto', async () => {
+  await a.see('Historia, koszty i terminy'); await a.shot('start');
+  await signUp(a, 'Ola', mailA); await a.see('Twój garaż jest pusty');
+});
+await step('dodanie auta', async () => {
+  await a.tap('editcar'); await a.set('name', 'Toyota Test'); await a.set('year', '2020'); await a.set('engine', '1.5'); await a.set('km', '50000'); await a.set('plate', 'qa 777xy'); await a.ok();
+  await a.see('Toyota Test', '.hero'); await a.see('QA 777XY', '.hero'); await a.see('50 000');
+});
+await step('wpisy: paliwo, olej z interwałem, polisa', async () => {
+  await a.tap('entry'); await a.tap('type:fuel'); await a.set('cost', '250,50'); await a.set('l', '40'); await a.set('km', '50100'); await a.ok(); await a.see('250,50 zł');
+  await a.tap('entry'); await a.set('km', '50200'); await a.set('cost', '400'); assert.equal(await a.p.inputValue('#dialog [name=oilM]'), '12'); await a.ok(); await a.see('400 zł');
+  await a.tap('entry'); await a.tap('type:shield'); await a.set('km', '50200'); await a.set('cost', '1200'); await a.ok(); await a.see('1 200 zł');
+  await a.tap('page:rem'); await a.see('lub 60 200 km'); await a.see('Ubezpieczenie OC'); assert.equal((await a.text()).split('Wymiana oleju').length, 2);
+});
+await step('własne zdjęcie auta', async () => {
+  await a.tap('page:home'); await a.tap('photo'); await a.p.setInputFiles('#upload', 'www/garaz.png'); await a.p.waitForSelector('#crop:not([hidden])'); await a.ok();
+  await a.p.waitForSelector('.hero .own img'); assert.match(await a.p.getAttribute('.hero .own img', 'src'), /^data:image\/jpeg/); await a.shot('pulpit');
+});
+await step('dane zostają po zamknięciu i otwarciu', async () => { await a.p.reload(); await a.see('Toyota Test'); await a.tap('page:book'); await a.see('1 200 zł'); });
+await step('praca bez internetu', async () => {
+  await a.p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active && (await caches.keys()).length > 0);
+  await a.p.reload(); await a.see('Toyota Test'); await a.ctx.setOffline(true); await a.p.reload(); await a.see('Toyota Test');
+  await a.tap('entry'); await a.tap('type:wash'); await a.set('cost', '35'); await a.ok(); await a.see('Mycie auta'); await a.see('Offline', '#head');
+  await a.p.reload(); await a.tap('page:book'); await a.see('Mycie auta'); await a.ctx.setOffline(false);
+});
+await step('raport PDF', async () => {
+  await a.p.reload(); await a.see('Toyota Test'); await a.tap('page:cost'); await a.tap('report'); const [d] = await Promise.all([a.p.waitForEvent('download'), a.ok().then(() => a.p.locator('[data-a=savefile]').click({ timeout: 4000 }).catch(() => {}))]);
+  const f = readFileSync(await d.path()); assert.equal(f.subarray(0, 5).toString(), '%PDF-'); assert.ok(f.length > 40000); await a.p.evaluate(() => document.querySelector('#dialog').close());
+});
+let copyFile;
+await step('kopia zapasowa: zapis, złe hasło, wczytanie', async () => {
+  await a.tap('account'); await a.shot('konto'); await a.tap('backup'); await a.tap('backupsave'); await a.set('p1', 'kopia-haslo'); await a.set('p2', 'kopia-haslo');
+  const [d] = await Promise.all([a.p.waitForEvent('download'), a.ok().then(() => a.p.locator('[data-a=savefile]').click({ timeout: 6000 }).catch(() => {}))]);
+  copyFile = 'tests/zrzuty/kopia.json'; await d.saveAs(copyFile); assert.ok(!readFileSync(copyFile, 'utf8').includes('Toyota')); await a.p.evaluate(() => document.querySelector('#dialog').close());
+  await a.tap('account'); await a.tap('backup'); await a.tap('backupload'); await a.p.setInputFiles('#dialog [name=file]', copyFile); await a.set('p1', 'zle-haslo-1'); await a.ok(); await a.see('Złe hasło', '#error');
+  await a.set('p1', 'kopia-haslo'); await a.ok(); await a.see('masz już to auto', '#dialog'); await a.p.check('#dialog [name=c0]'); await a.ok(); await a.closed();
+  await a.p.waitForFunction(() => document.querySelectorAll('#main .gcar').length === 2);
+  await a.p.locator('#main .gcar button.grow').nth(1).click(); await a.see('Toyota Test', '.hero'); await a.tap('page:rem'); await a.see('lub 60 200 km'); await a.tap('page:book'); await a.see('Mycie auta');
+  await a.tap('page:car'); await a.p.locator('#main button[data-a^="editcar:"]').nth(1).click(); await a.set('name', 'Auto z kopii'); await a.ok(); await a.see('Auto z kopii');
+  await a.p.locator('#main .gcar button.grow').nth(0).click(); await a.see('Toyota Test', '.hero');
+});
+
+if (FULL) {
+  await step('zaproszenie kodem i dołączenie z linku', async () => {
+    await a.tap('page:car'); await a.p.locator('#main button[data-a^="share:"]').first().click(); await a.tapLike('invite:'); await a.see('Co udostępnić?', '#dialog'); await a.p.click('#dialog button[data-a$=":one"]');
+    await a.p.waitForSelector('.qr svg'); code = (await a.text('.code')).replace(/[^A-Z0-9]/g, ''); assert.equal(code.length, 10); await a.shot('zaproszenie'); await a.tap('close');
+    b = await phone('Marek', URL0 + '#dolacz-' + code); await b.see('Wspólne auto', '#dialog'); await b.ok(); await b.see('Jeszcze konto', '#dialog'); await signUp(b, 'Marek', mailB);
+    await b.see('Wspólne auto', '#dialog'); await b.ok(); await b.see('Toyota Test', '.hero'); await b.p.waitForSelector('.hero .own img');
+    await b.tap('page:book'); await b.see('Mycie auta'); await b.see('Ola'); await b.tap('page:car'); assert.ok(!(await b.text()).includes('Auto z kopii'));
+  });
+  await step('zmiany na żywo w obie strony', async () => {
+    await b.tap('entry'); await b.tap('type:warn'); await b.set('title', 'Wymiana klocków'); await b.set('cost', '777'); await b.ok(); await b.see('777 zł');
+    await a.see('Marek · nowy wpis: Wymiana klocków', '#toast'); await a.tap('page:book'); await a.see('777 zł'); await a.see('Marek');
+    await a.tap('entry'); await a.tap('type:parking'); await a.set('cost', '12'); await a.ok(); await b.tap('page:book'); await b.see('Parking'); await b.shot('na-zywo');
+    await a.p.locator('#main .item', { hasText: 'Wymiana klocków' }).click(); await a.see('Dodane przez: Marek', '#dialog'); await a.set('cost', '700'); await a.ok(); await b.see('700 zł');
+    await b.tap('page:car'); await b.tapLike('share:'); await b.see('nowy wpis: Parking', '#log'); await b.tap('close');
+  });
+  await step('kosz i przywrócenie', async () => {
+    await a.tap('page:car'); await a.p.locator('#main button[data-a^="editcar:"]').first().click(); await a.tapLike('delcar:'); await a.see('zniknie też u: Marek', '#dialog'); await a.tapLike('delcarok:'); await a.see('Kosz (1)');
+    await b.see('Twój garaż jest pusty'); await a.tap('trash'); await a.tapLike('restore:'); await b.see('Toyota Test'); await a.see('Toyota Test');
+  });
+  await step('odebranie dostępu, stary kod nie działa', async () => {
+    await a.p.locator('#main button[data-a^="share:"]').first().click(); await a.tapLike('kick:'); await a.tapLike('kickok:'); await b.see('Twój garaż jest pusty');
+    await b.tap('join'); await b.set('code', code); await b.ok(); await b.p.waitForFunction(() => document.querySelector('#error')?.textContent.length > 5); await b.tap('close');
+  });
+  await step('usunięcie na zawsze', async () => {
+    await a.tap('page:car'); await a.p.locator('#main .gcar', { hasText: 'Auto z kopii' }).locator('button[data-a^="editcar:"]').click(); await a.tapLike('delcar:'); await a.tapLike('delcarok:'); await a.tap('trash'); await a.tapLike('purge:'); await a.tapLike('purgeok:'); await a.gone('Kosz (');
+  });
+}
+await step('aktualizacja bez utraty danych', async () => {
+  await a.tap('account'); await a.tap('checkupdate'); await a.see('najnowszą wersję 1.0.0', '#toast'); await a.tap('close');
+  nextVersion = true; await a.tap('account'); await a.tap('checkupdate'); await a.see('Nowa wersja jest gotowa', '#dialog'); await Promise.all([a.p.waitForEvent('load'), a.tap('update')]);
+  await a.see('Toyota Test'); await a.tap('account'); await a.see('Masz wersję 9.9.9', '#dialog'); await a.tap('close');
+});
+await step('wylogowanie, złe hasło, ponowne wczytanie danych', async () => {
+  await a.tap('account'); await a.tap('logoutask'); await a.p.waitForSelector('#dialog button[data-a=logout]');
+  if (!FULL) { await a.tap('close'); return; }
+  await a.tap('logout'); await a.see('Historia, koszty i terminy'); await a.tap('login'); await a.set('email', mailA); await a.set('password', 'zle-haslo-9'); await a.ok(); await a.see('Zły e-mail lub hasło', '#error');
+  await a.set('password', PASS); await a.ok(); await a.see('Toyota Test'); await a.tap('page:book'); await a.see('1 200 zł');
+});
+if (FULL) await step('usunięcie konta', async () => {
+  await a.tap('account'); await a.tap('delaccount'); await a.set('password', PASS); await a.ok(); await a.see('Historia, koszty i terminy'); await a.tap('login'); await a.set('email', mailA); await a.set('password', PASS); await a.ok(); await a.see('Zły e-mail lub hasło', '#error');
+});
+await browser.close();
+if (problems.length) console.log('::warning::Komunikaty przeglądarki: ' + [...new Set(problems)].slice(0, 10).join(' || '));
+console.log(`\nZaliczone: ${passed}, błędy: ${failed.length}`);
+process.exit(failed.length ? 1 : 0);

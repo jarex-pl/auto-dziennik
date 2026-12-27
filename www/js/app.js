@@ -1,0 +1,584 @@
+import * as store from './store.js';
+import { APP_URL } from './config.js';
+import { VERSION, CHANGELOG } from './version.js';
+import * as backup from './backup.js';
+import { updates } from './updates.js';
+
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const main=$('#main'), dlg=$('#dialog');
+const paths={
+ home:'M3 10L12 3 21 10V20Q21 21 20 21H15V14H9V21H4Q3 21 3 20Z',
+ book:'M4 5A2 2 0 0 1 6 3H20V21H6A2 2 0 0 1 4 19ZM4 19A2 2 0 0 1 6 17H20M8 8H16M8 12H13',
+ cost:'M3 20V12H7V20ZM10 20V4H14V20ZM17 20V9H21V20Z',
+ car:'M3 10L5.5 4.8Q6 4 7 4H17Q18 4 18.5 4.8L21 10M2 9L4 10H20L22 9M3 10L2 13V18H22V13L21 10M4 18V20M20 18V20M6 14H8M16 14H18',
+ bell:'M5 10A7 7 0 0 1 19 10C19 16 22 15 21 18H3C2 15 5 16 5 10ZM10 21Q12 23 14 21',
+ shield:'M12 2C15 4 18 5 21 5V11Q21 18 12 22Q3 18 3 11V5Q7 5 12 2ZM8 12L11 15 16 9',
+ down:'M6 9L12 15 18 9',plus:'M12 4V20M4 12H20',x:'M6 6L18 18M6 18L18 6',
+ camera:'M8 6L10 3H14L16 6H20Q22 6 22 8V18Q22 20 20 20H4Q2 20 2 18V8Q2 6 4 6ZM16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13Z',
+ speed:'M3 18A10 10 0 1 1 21 18ZM12 14L17 9M6 12L7 12.5M11 7V8',
+ wallet:'M20 8H5A2 2 0 0 1 5 4H18V8M3 6V18Q3 20 5 20H20V8M21 12H16A2 2 0 0 0 16 16H21Z',
+ fuel:'M3 21V5Q3 3 5 3H12Q14 3 14 5V21M2 21H15M4 10H13M14 13Q17 12 17 15V17A2 2 0 0 0 21 17V8L17 4M18 5V9H21',
+ wrench:'M21 7A6 6 0 0 1 13 14L6 21A2.2 2.2 0 0 1 3 18L10 11A6 6 0 0 1 17 3L13 7 17 11Z',
+ tire:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM18 12A6 6 0 1 1 6 12A6 6 0 1 1 18 12ZM12 12L12 6M12 12L6 11M12 12L9 17M12 12L16 17M12 12L18 10',
+ calendar:'M5 5H19Q21 5 21 7V19Q21 21 19 21H5Q3 21 3 19V7Q3 5 5 5ZM3 10H21M8 3V7M16 3V7M9 15L11 17 15 13',
+ other:'M4 12H4.4M11.8 12H12.2M19.6 12H20',edit:'M15 5L19 9M4 16L17 3Q18 2 19 3L21 5Q22 6 21 7L8 20 3 21ZM13 21H21',
+ search:'M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5ZM16 16L21 21',
+ trash:'M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17',
+ check:'M5 12L10 17 20 6',
+ lock:'M6 10H18Q20 10 20 12V19Q20 21 18 21H6Q4 21 4 19V12Q4 10 6 10ZM7 10V7A5 5 0 0 1 17 7V10M12 14V17',
+ backup:'M7 18H6A5 5 0 0 1 5 8A7 7 0 0 1 18 8A5 5 0 0 1 18 18H17M12 21V11M8 15L12 11 16 15',
+ pdf:'M14 2H6Q4 2 4 4V20Q4 22 6 22H18Q20 22 20 20V8ZM14 2V8H20M12 11V18M9 15L12 18 15 15',
+ warn:'M12 3L22 20H2ZM12 9.5V14M12 17V17.1',
+ parking:'M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3ZM9.5 17V7H13A3 3 0 0 1 13 13H9.5',
+ wash:'M12 3C8 8 5 11 5 14.5A7 7 0 0 0 19 14.5C19 11 16 8 12 3ZM9 15A3 3 0 0 0 12 18',
+ users:'M15 20V18A4 4 0 0 0 11 14H6A4 4 0 0 0 2 18V20M12.5 7A4 4 0 1 1 4.500 7A4 4 0 1 1 12.5 7ZM22 20V18A4 4 0 0 0 19 14.200M16 3.200A4 4 0 0 1 16 10.800',
+ restore:'M4 5V10H9M4.500 10A8.500 8.500 0 1 1 4 14.500',
+ user:'M20 21V19A5 5 0 0 0 15 14H9A5 5 0 0 0 4 19V21M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7Z',
+ phone:'M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2ZM11 18H13',
+ list:'M8 6H21M8 12H21M8 18H21M3.5 6H3.600M3.500 12H3.600M3.500 18H3.600',
+ qr:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H17V17H14ZM21 14V17M17 21H21V20M14 21V20',
+ exit:'M9 21H5Q3 21 3 19V5Q3 3 5 3H9M16 17L21 12 16 7M21 12H9',
+ photo:'M3 5Q3 3 5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19ZM3 17L9 11 14 16 16 14 21 19M17 8A1.5 1.5 0 1 1 14 8A1.5 1.5 0 1 1 17 8Z'
+};
+function ic(k,n=22){return '<svg class="ico" style="--i:'+n+'px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(k==='other'?3.8:1.75)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'}
+const types={fuel:['Paliwo','#70e7c7','Tankowanie'],wrench:['Serwis','#7fb7ff','Wymiana oleju'],warn:['Naprawa','#ff9fb2','Naprawa'],tire:['Opony','#bd9bfa','Wymiana opon'],shield:['Polisa','#ffbc79','Ubezpieczenie OC'],calendar:['Badanie','#7fdee9','Badanie techniczne'],parking:['Opłaty','#ead67a','Parking'],wash:['Myjnia','#a9df76','Mycie auta'],other:['Inne','#bac4d7','Inny wydatek']};
+const untilTypes=['shield','calendar','parking'],dateLabel={shield:'Data zakupu',calendar:'Data badania'};
+function localGet(k){try{return localStorage.getItem('autodziennik.'+k)}catch{return null}}
+function localSet(k,v){try{v==null?localStorage.removeItem('autodziennik.'+k):localStorage.setItem('autodziennik.'+k,v)}catch{}}
+const names=['Toyota Yaris Cross','Toyota Auris','Audi A6'];
+function esc(x){return String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')}
+const grp=s=>s.replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0');
+const loc=(n,d=0)=>{const [i,f]=Math.abs(Number(n)).toFixed(d).split('.');return (n<0?'-':'')+grp(i)+(f?','+f:'')};
+const money=n=>loc(n/100,n%100?2:0)+' zł';
+function dateStr(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function day(n=0){const d=new Date();d.setDate(d.getDate()+n);return dateStr(d)}
+let today=day(),year=Number(today.slice(0,4));
+const dt=(s,full=false)=>new Date(s+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:full?'long':'short',year:'numeric'});
+const diff=s=>Math.round((Date.parse(s)-Date.parse(today))/86400000);
+let cars=[],wanted=localGet('auto');
+let trash=[],signed=null,ready=false,pendingCode='',idx=0,page='home',ft='all',q='',period='all',histPeriod='all',draftPic,draftY,toastTimer;
+const car=()=>cars[idx], mileage=()=>Math.max(car().km,...car().entries.map(e=>e.km)),kmOf=c=>Math.max(c.km,...c.entries.map(e=>e.km)),sum=arr=>arr.reduce((v,e)=>v+e.cost,0),selected=p=>car().entries.filter(e=>p==='all'||e.date.startsWith(p));
+const sorted=a=>[...a].sort((a,b)=>b.date.localeCompare(a.date)||b.km-a.km||(b.at||0)-(a.at||0));
+function photo(c){
+const custom=typeof c.pic==='string';
+return '<div class="bgpic '+(custom?'own':'')+'">'+(custom?'<img alt="" src="'+esc(c.pic)+'" style="--y:'+c.y+'%">':'<img alt="" class="sprite" src="garaz.png" style="--shift:'+[-.12,-100.68,-201.45][c.pic]+'%">')+'</div>';
+}
+const stars='<svg viewBox="-12 -12 24 24" fill="#ffd21f" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+') translate(0 -9) rotate('+-i*30+')" d="M0-2.7L.8-.8 2.6-.8 1.1.4 1.6 2.3 0 1.2-1.6 2.3-1.1.4-2.6-.8-.8-.8Z"/>').join('')+'</svg>';
+const plate=c=>'<span class="plate"><i>'+stars+'PL</i><b>'+esc(c.plate)+'</b></span>';
+const badge=(t,clr)=>'<span class="badge" style="--c:'+(clr||types[t][1])+'">'+ic(t,23)+'</span>';
+const btn=(a,html,cl='btn',label='')=>'<button type="button" class="'+cl+'" data-a="'+a+'"'+(label?' aria-label="'+esc(label)+'"':'')+'>'+html+'</button>';
+const addButton=(action='entry',label='Dodaj wpis')=>btn(action,ic('plus',21)+label);
+const tabs=[['home','Pulpit'],['book','Historia'],['cost','Koszty'],['car','Garaż']];
+function header(){
+const items=tabs.map(([id,n])=>btn('page:'+id,ic(id,20)+n,'navbtn '+(page===id?'active':'')));
+$('#head').innerHTML='<div class="headbar">'+btn('page:home','<span class="logo"><i></i><i></i><i></i></span><span>Auto<i>Dziennik</i></span>','brand','AutoDziennik, pulpit')+'<nav class="tabs">'+items.join('')+'</nav><div class="actions">'+btn('account',ic('user',18)+(navigator.onLine?'Konto':'Offline'),'demo'+(updates.ready?' upd':''),'Konto i ustawienia')+btn('page:rem',ic('bell',22),'circle '+(car()?.rem.some(urgent)?'dot':''),'Terminy i przypomnienia')+'</div></div>';
+items.splice(2,0,btn('entry',ic('plus',29),'plus','Dodaj wpis'));
+$('#mobile').innerHTML=items.join('');
+$$('.navbtn.active').forEach(el=>el.setAttribute('aria-current','page'));
+}
+const sep='<span class="sep">·</span>';
+const isMe=u=>u===store.me()?.uid,personName=(u,c=car())=>c?.people.find(p=>p.uid===u)?.name||'była osoba';
+function record(e){
+return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+dt(e.date)+sep+loc(e.km)+' km'+(e.by&&!isMe(e.by)?sep+esc(personName(e.by)):'')+'</small>'+(e.until?'<small>Ważne do '+dt(e.until,true)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
+}
+function urgent(e){return (e.date&&diff(e.date)<=14)||(e.km&&e.km-mileage()<=500)}
+const nearKm=(e,km)=>!e.date||(!!e.km&&(e.km-km)/10000<diff(e.date)/365);
+const termText=e=>e.date&&e.km?'Do '+dt(e.date)+' lub '+loc(e.km)+' km':e.date?termWord(e.t)+dt(e.date,true):'Do '+loc(e.km)+' km';
+const termWord=t=>untilTypes.includes(t)?'Ważne do ':'Do ';
+function remLeft(e,km=mileage()){
+const byKm=nearKm(e,km),gap=byKm?e.km-km:diff(e.date);
+return !byKm?(gap===0?'Dzisiaj':gap===1?'Jutro':gap===-1?'Wczoraj':(gap>0?'Za ':'')+loc(Math.abs(gap))+' dni'+(gap<0?' temu':'')):(gap===0?'Teraz':(gap>0?'Za ':'')+loc(Math.abs(gap))+' km'+(gap<0?' po':''))
+}
+function reminder(e){
+const gap=nearKm(e,mileage())?e.km-mileage():diff(e.date),color=gap<0?'#ff8b89':urgent(e)?'#ffc177':'#6de7c6';
+const left=remLeft(e);
+return btn('remind:'+e.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+termText(e)+'</small></span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item');
+}
+const reminders=()=>[...car().rem].sort((a,b)=>(Number(!!urgent(b))-Number(!!urgent(a)))||((a.date&&b.date)?a.date.localeCompare(b.date):a.date?-1:b.date?1:a.km-b.km));
+function empty(s,action,title){return '<div class="empty">'+s+(action?btn(action,ic('plus',17)+title,'txtbtn'):'')+'</div>'}
+function section(title,link,act,body,cls=''){return '<section class="'+cls+'"><div class="sectiontop"><h2>'+title+'</h2>'+btn(act,link,'txtbtn')+'</div><div class="panel">'+body+'</div></section>'}
+function heading(name,extra=''){
+return '<div class="titlebar"><div class="grow"><h1>'+name+'</h1>'+(page==='car'?'':btn('choose','<span class="ell">'+esc(car().name)+'</span>'+ic('down',17),'switch'))+'</div>'+extra+'</div>';
+}
+function dash(){
+const c=car(), yr=String(year),total=sum(selected(yr));
+return '<section class="hero"><div class="view">'+photo(c)+'</div>'+btn('choose','<h1>'+esc(c.name)+'</h1>'+ic('down',25),'switch')+'<div class="model"><span>'+esc(c.engine)+(c.engine?sep:'')+c.year+'</span>'+(c.plate?btn('editcar:'+c.id,plate(c),'platebtn','Numer rejestracyjny '+c.plate+', edytuj'):btn('editcar:'+c.id,ic('plus',15)+'Dodaj nr rejestracyjny','addplate'))+'</div><div class="metrics">'+
+btn('mileage','<span>'+ic('speed',19)+'Przebieg</span><b>'+loc(mileage())+' <em>km</em></b>','metric')+
+btn('annual','<span>'+ic('wallet',18)+'Koszty w '+yr+'</span><b>'+loc(total/100,total%100?2:0)+' <em>zł</em></b>','metric')+'</div>'+addButton()+
+'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',i===idx?'on':'',c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+
+section('Ostatnie wpisy','Cała historia','page:book',sorted(c.entries).slice(0,4).map(record).join('')||empty('Brak wpisów','entry','Dodaj pierwszy wpis'))+
+section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(reminder).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next')+'</div>';
+}
+function chips(arr,sel,a){return '<div class="filters">'+arr.map(([k,t])=>btn(a+':'+k,t,'chip '+(sel===k?'sel':''))).join('')+'</div>'}
+const years=()=>[['all','Cały okres'],...Array.from(new Set([String(year),...car().entries.map(e=>e.date.slice(0,4))])).sort().reverse().map(y=>[y,y])];
+function history(){
+return heading('Historia',addButton())+'<div class="stack"><div class="searchrow"><div class="search">'+ic('search',20)+'<input type="search" id="query" placeholder="Szukaj w historii" aria-label="Szukaj w historii" value="'+esc(q)+'"></div>'+btn('report',ic('pdf',20)+'PDF','ghost','Raport PDF')+'</div>'+chips([['all','Wszystkie'],...Object.keys(types).map(t=>[t,types[t][0]])],ft,'filter')+'</div>'+(histPeriod!=='all'?btn('everyyear','Rok '+histPeriod+ic('x',16),'txtbtn'):'')+'<div id="results">'+results()+'</div>';
+}
+function results(){
+const list=sorted(selected(histPeriod).filter(e=>(ft==='all'||e.t===ft)&&[e.title,e.note,types[e.t][0],e.km,loc(e.km)+' km',money(e.cost),e.l?loc(e.l,2)+' l':'',dt(e.date,true)].join(' ').replaceAll('\u00a0',' ').toLowerCase().includes(q.trim().toLowerCase())));
+return [...new Set(list.map(e=>e.date.slice(0,7)))].map(k=>{
+let m=new Date(k+'-01T12:00:00').toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+return '<section class="group"><h3>'+m[0].toUpperCase()+m.slice(1)+'</h3><div class="panel">'+list.filter(e=>e.date.startsWith(k)).map(record).join('')+'</div></section>'}).join('')||empty('Brak wpisów dla wybranych kryteriów.');
+}
+function costs(){
+const a=selected(period),total=sum(a),parts=Object.keys(types).map(t=>[t,sum(a.filter(e=>e.t===t))]).filter(v=>v[1]).sort((a,b)=>b[1]-a[1]);
+let last=0;
+const grad=parts.map(([t,v])=>{let start=last;last+=v*100/total;return types[t][1]+' '+start+'% '+last+'%'}).join(',');
+return heading('Koszty',addButton())+'<div class="stack">'+chips(years(),period,'period')+'<div class="panel summary breakdown"><div class="ring" style="background:'+(total?'conic-gradient('+grad+')':'#263341')+'"><div><small>Łącznie</small><b>'+money(total)+'</b></div></div><div>'+
+(parts.map(([t,v])=>btn('part:'+t,'<span class="paint" style="--c:'+types[t][1]+'"></span><b class="grow">'+types[t][0]+'</b><span class="sum">'+money(v)+'</span>','item')).join('')||empty('Brak kosztów w tym okresie.'))+'</div></div>'+
+btn('report',ic('pdf',20)+'Raport PDF','ghost w100')+section('Wydatki','Historia','fromcost',sorted(a).filter(e=>e.cost).map(record).join('')||empty('Brak wydatków'))+'</div>'
+}
+function garage(choose=false){
+return '<div class="stack">'+cars.map((c,i)=>'<div class="gcar '+(idx===i?'sel':'')+'">'+btn('pick:'+c.id,'<div class="thumbnail">'+photo(c)+'</div><span class="grow"><b>'+esc(c.name)+'</b><small>'+c.year+sep+loc(Math.max(c.km,...c.entries.map(e=>e.km)))+' km</small>'+(c.plate?plate(c):'')+(c.people.length>1?'<span class="shared">'+ic('users',15)+'Wspólne: '+esc(others(c).join(', '))+'</span>':'')+'</span>','grow')+(choose?(idx===i?ic('check',20):''):'<div class="cardside">'+btn('editcar:'+c.id,ic('edit',20),'circle','Edytuj '+c.name)+btn('share:'+c.id,ic('users',20),'circle','Wspólne auto: '+c.name)+'</div>')+'</div>').join('')+(choose?btn('editcar',ic('plus')+'Dodaj auto','ghost'):btn('join',ic('users',19)+'Mam kod wspólnego auta','ghost')+'<div class="foot">'+(trash.length?btn('trash',ic('trash',18)+'Kosz ('+trash.length+')','mutebtn'):'')+btn('account',ic('user',18)+'Konto i ustawienia','mutebtn')+'</div>')+'</div>'
+}
+function emptyGarage(){
+return '<div class="start"><h1>Twój garaż jest pusty</h1><p>Dodaj pierwsze auto albo wczytaj auto, które ktoś Ci udostępnił.</p><div class="stack">'+btn('editcar',ic('plus',21)+'Dodaj auto')+btn('join',ic('users',20)+'Mam kod wspólnego auta','ghost')+(trash.length?btn('trash',ic('trash',18)+'Kosz ('+trash.length+')','mutebtn'):'')+btn('account',ic('user',18)+'Konto i kopia zapasowa','mutebtn')+'</div></div>'
+}
+function startPage(){
+return '<div class="start"><div class="pic">'+photo({pic:0})+'</div><div class="brand"><span class="logo"><i></i><i></i><i></i></span><span>Auto<i>Dziennik</i></span></div><p>Historia, koszty i terminy Twoich aut. Na każdym telefonie te same dane.</p><div class="stack">'+btn('login',ic('lock',20)+'Wczytaj moje dane')+btn('newbase',ic('plus',21)+'Utwórz nową bazę','ghost')+btn('join',ic('users',19)+'Mam kod wspólnego auta','txtbtn')+'</div></div>'
+}
+function render(reset=true){
+idx=Math.max(0,Math.min(idx,cars.length-1));
+if(day()!==today){today=day();year=Number(today.slice(0,4))}
+if(signed===null||signed&&!ready){$('#head').hidden=$('#mobile').hidden=true;main.innerHTML='<div class="splash" role="status"><span class="logo"><i></i><i></i><i></i></span><p>Wczytuję…</p></div>';return}
+$('#head').hidden=$('#mobile').hidden=!signed;
+if(!signed||!cars.length){if(signed)header();main.innerHTML=signed?emptyGarage():startPage();if(reset)window.scrollTo(0,0);return}
+header();
+const other=page==='book'?history():page==='cost'?costs():page==='car'?heading('Garaż',addButton('editcar','Dodaj auto'))+garage():page==='rem'?heading('Terminy',addButton('remind','Dodaj termin'))+'<div class="panel">'+(reminders().map(reminder).join('')||empty('Tu pojawią się przypomnienia.'))+'</div>':'';
+main.innerHTML=page==='home'?dash():'<div class="content">'+other+'</div>';
+if(reset)window.scrollTo(0,0);
+if($('#query'))$('#query').oninput=e=>{q=e.target.value;$('#results').innerHTML=results()};
+if($('.filters .sel'))$('.filters').scrollLeft=Math.max(0,$('.filters .sel').offsetLeft-$('.filters').offsetLeft-65)
+}
+function navigate(id,annual=false){page=id;ft='all';q='';period=annual?String(year):'all';histPeriod='all';render()}
+function select(id){const i=cars.findIndex(c=>c.id===id);if(i>=0)idx=i;wanted=id;localSet('auto',id)}
+const byId=id=>cars.find(c=>c.id===id);
+function notify(s){clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').className='show';toastTimer=setTimeout(()=>$('#toast').className='',2650)}
+function show(title,html,sub=''){
+dlg.innerHTML='<div class="sheethead row"><div class="grow"><h2 id="dialogTitle">'+title+'</h2>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>'+btn('close',ic('x',22),'circle','Zamknij')+'</div><div class="sheetbody">'+html+'</div>';
+if(!dlg.open)dlg.showModal();dlg.scrollTop=0;$('.sheethead button').focus({preventScroll:true})
+}
+function done(message,reset=false){dlg.close();render(reset);notify(message)}
+function error(s){if(!$('#error')){notify(s);return false}$('#error').textContent=s;$('#error').scrollIntoView({block:'nearest'});return false}
+function form(title,html,onSave,save='Zapisz',remove='',sub=car()?.name){
+show(title,'<form class="stack" autocomplete="on">'+html+'<div class="error" id="error" role="alert"></div><div class="savebar">'+(remove?btn(remove,ic('trash',21),'ghost danger','Usuń'):'')+'<button type="submit" class="btn">'+save+'</button></div></form>',sub);
+const cid=sub?car()?.id:null;
+$('dialog form').onsubmit=async e=>{
+e.preventDefault();const f=e.target,b=$('dialog form [type=submit]');if(b.disabled)return;
+const data=Object.fromEntries(new FormData(f));for(const k in data)if(typeof data[k]==='string'&&!f.elements[k]?.dataset?.raw)data[k]=data[k].trim();
+$$('dialog [data-num]').forEach(i=>{if(i.name in data)data[i.name]=data[i.name].replace(/\s/g,'')});
+if(cid&&car()?.id!==cid){if(!byId(cid))return error('To auto nie jest już dostępne.');select(cid)}
+const label=b.textContent;b.disabled=true;
+try{await onSave(data,b)}catch(x){error(problem(x))}finally{if(b.isConnected){b.disabled=false;b.textContent=label}}
+}
+}
+function problem(x){
+const c=x?.code||'';
+return ({'offline':'Brak połączenia z internetem. Spróbuj ponownie.','auth/network-request-failed':'Brak połączenia z internetem. Spróbuj ponownie.','unavailable':'Brak połączenia z internetem. Spróbuj ponownie.',
+'auth/invalid-credential':'Zły e-mail lub hasło.','auth/wrong-password':'Zły e-mail lub hasło.','auth/user-not-found':'Zły e-mail lub hasło.','auth/invalid-email':'Sprawdź adres e-mail.',
+'auth/email-already-in-use':'To konto już istnieje. Wybierz „Wczytaj moje dane”.','auth/weak-password':'Hasło jest za krótkie. Użyj co najmniej 8 znaków.','auth/too-many-requests':'Za dużo prób. Odczekaj kilka minut.',
+'permission-denied':'Serwer nie przyjął zmiany. Możliwe, że nie masz już dostępu do tego auta.','no-code':'Nie ma takiego kodu albo auto zostało usunięte. Poproś o nowy.','old-code':'Ten kod stracił ważność. Poproś o nowy.','used-code':'Ten kod został już użyty. Poproś o nowy.','own-code':'To Twój własny kod. Podaj go drugiej osobie.'})[c]||'Coś poszło nie tak. Spróbuj ponownie.'+(c?' ('+c+')':'')
+}
+/** Zmienia auto: robi kopię, wprowadza zmianę i zapisuje różnicę w bazie. */
+function change(what,edit,c=car()){
+const now={...c,entries:c.entries.map(e=>({...e})),rem:c.rem.map(r=>({...r}))};edit(now);
+cars[cars.indexOf(c)]=now;store.commit(c,now,what)
+}
+const field=(label,key,value='',options='required maxlength="60"')=>'<label class="field">'+label+'<input name="'+key+'" value="'+esc(value)+'" '+options+'></label>';
+const num='inputmode="numeric" data-num="int" maxlength="9" required';
+const two=(a,b)=>'<div class="two">'+a+b+'</div>';
+const decimal='inputmode="decimal" data-num="dec" maxlength="12" pattern="[0-9\\s]+([.,][0-9]{0,2})?" title="Wpisz liczbę z maksymalnie dwoma miejscami po przecinku"';
+function groupInput(el){
+const dec=el.dataset.num==='dec',keep=dec?/[^\d.,]/g:/\D/g,before=el.value.slice(0,el.selectionStart).replace(keep,'').length;
+let v=el.value.replace(keep,''),i=dec?v.search(/[.,]/):-1;
+el.value=grp((i<0?v:v.slice(0,i)).replace(/^0+(?=\d)/,'').slice(0,7))+(i<0?'':','+v.slice(i+1).replace(/\D/g,'').slice(0,2));
+let p=0,n=before;while(n>0&&p<el.value.length){if(el.value[p]!=='\u00a0')n--;p++}
+if(document.activeElement===el)el.setSelectionRange(p,p)
+}
+const readDec=s=>Number(s.replace(',','.'));
+function picks(current){
+return '<div class="pickgrid">'+Object.keys(types).map(t=>btn('type:'+t,'<span style="--c:'+types[t][1]+'">'+ic(t)+'</span>'+types[t][0],'pick '+(t===current?'sel':''))).join('')+'</div><input type="hidden" name="t" value="'+current+'">'
+}
+const isOil=(t,title)=>t==='wrench'&&/olej/i.test(title)&&!/skrzyn|napęd|hydraul|mości|reduktor/i.test(title);
+function addMonths(date,n){const d=new Date(date+'T12:00:00'),k=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(k,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return dateStr(d)}
+const oilTerm=e=>({...(e.next.m?{date:addMonths(e.date,e.next.m)}:{}),...(e.next.km?{km:e.km+e.next.km}:{})});
+function linkOil(c,e,old){
+const mine=c.rem.find(r=>r.src===e.id);
+if(!e.next){c.rem=c.rem.filter(r=>r!==mine);return}
+if(mine&&old&&old.date===e.date&&old.km===e.km&&old.next?.m===e.next.m&&old.next?.km===e.next.km)return;
+if(c.entries.some(x=>x.id!==e.id&&isOil(x.t,x.title)&&(x.date>e.date||x.date===e.date&&x.km>e.km))){c.rem=c.rem.filter(r=>r!==mine);return}
+const same=c.rem.find(r=>isOil(r.t,r.title));
+c.rem=[...c.rem.filter(r=>r!==mine&&!isOil(r.t,r.title)),{id:mine?.id||same?.id||store.newId(),t:'wrench',title:'Wymiana oleju',...oilTerm(e),src:e.id}]
+}
+function linkTerm(c,e,old){
+if(isOil(e.t,e.title)||old?.next)return linkOil(c,e,old);
+const mine=c.rem.find(r=>r.src===e.id),same=c.rem.find(r=>r.src!==e.id&&r.date&&r.t===e.t&&r.title.toLowerCase()===e.title.toLowerCase());
+if(!e.until){c.rem=c.rem.filter(r=>r!==mine);return}
+if(same&&same.date>e.until){c.rem=c.rem.filter(r=>r!==mine);return}
+c.rem=[...c.rem.filter(r=>r!==mine&&r!==same),{id:mine?.id||same?.id||store.newId(),t:e.t,title:e.title,date:e.until,src:e.id}]
+}
+function validUntil(date,t){
+if(!date||!['shield','calendar'].includes(t))return '';
+const d=new Date(date+'T12:00:00');d.setFullYear(d.getFullYear()+1);if(t==='shield')d.setDate(d.getDate()-1);return dateStr(d)
+}
+function entryForm(id){
+id||=null;const old=car().entries.find(e=>e.id===id), t=old?.t||'wrench';
+form(old?'Edytuj wpis':'Dodaj wpis',picks(t)+field('Nazwa wpisu','title',old?.title||types[t][2])+
+two(field('<span id="dateLabel">'+(dateLabel[t]||'Data')+'</span>','date',old?.date||today,'type="date" min="1900-01-01" max="'+today+'" required'),field('Przebieg (km)','km',loc(old?.km??mileage()),num))+
+'<div class="two">'+field('Koszt (zł)','cost',old?loc(old.cost/100,2):'',decimal+' placeholder="0,00" required')+'<div id="litres" '+(t==='fuel'?'':'hidden')+'>'+field('Ilość (l)','l',old?.l?String(old.l).replace('.',','):'',decimal+' placeholder="Opcjonalnie"')+'</div><div id="untilBox" '+(untilTypes.includes(t)?'':'hidden')+'>'+field('Ważne do','until',old?.until||'','type="date" min="1900-01-01" max="2200-01-01"')+'</div></div>'+
+'<div class="oilbox" id="oilBox" hidden><label class="check"><input type="checkbox" name="oilOn" '+(!old||old.next?'checked':'')+'>Przypomnij o kolejnej wymianie</label><div id="oilFields">'+two(field('Za ile miesięcy','oilM',old?.next?(old.next.m||''):car().oil?.m??12,'inputmode="numeric" data-num="int" maxlength="3"'),field('Za ile km','oilKm',old?.next?(old.next.km?loc(old.next.km):''):loc(car().oil?.km??10000),'inputmode="numeric" data-num="int" maxlength="7"'))+'<p class="caption" id="oilInfo"></p></div></div>'+
+'<label class="field">Notatka<textarea name="note" placeholder="Warsztat, części lub dodatkowe informacje" maxlength="800">'+esc(old?.note)+'</textarea></label>'+(old&&car().people.length>1?'<p class="caption">Dodane przez: '+esc(isMe(old.by)?'Ciebie':personName(old.by))+'</p>':''),d=>{
+if(!d.title)return error('Uzupełnij nazwę wpisu.');
+const km=+d.km;
+const rest=car().entries.filter(e=>e.id!==id);
+const below=Math.max(0,...rest.filter(e=>e.date<d.date).map(e=>e.km));
+const above=Math.min(Infinity,...rest.filter(e=>e.date>d.date).map(e=>e.km));
+if(km<below)return error('Wcześniejszy wpis ma już '+loc(below)+' km. Sprawdź datę i przebieg.');
+if(km>above)return error('Późniejszy wpis ma tylko '+loc(above)+' km. Sprawdź datę i przebieg.');
+const until=untilTypes.includes(d.t)&&d.until||null;
+if(until&&until<d.date)return error('Data „Ważne do” nie może być wcześniejsza niż data wpisu.');
+if(d.t==='fuel'&&d.l&&readDec(d.l)<=0)return error('Liczba litrów powinna być większa od zera.');
+let next=null;
+if(isOil(d.t,d.title)&&d.oilOn){next={m:+d.oilM||0,km:+d.oilKm||0};if(!next.m&&!next.km)return error('Podaj, za ile miesięcy lub kilometrów wymienić olej.')}
+const row={next,by:old?.by||store.me().uid,at:old?.at||Date.now(),id:old?.id||store.newId(),t:d.t,title:d.title,km,date:d.date,cost:Math.round(readDec(d.cost)*100),l:d.t==='fuel'&&d.l?readDec(d.l):null,until,note:d.note};
+change((old?'zmiana wpisu: ':'nowy wpis: ')+row.title,c=>{c.entries=[...rest,row];if(next)c.oil=next;linkTerm(c,row,old)});
+if(!old){page='book';ft='all';q='';histPeriod='all'}done('Zapisano wpis',!old)
+},old?'Zapisz zmiany':'Zapisz wpis',old?'delete:entries:'+id:'');
+const f=$('dialog form').elements;let auto=!old?.until;
+f.until.oninput=()=>{auto=!f.until.value};
+f.date.addEventListener('input',()=>{if(auto)f.until.value=validUntil(f.date.value,f.t.value)});
+const oil=()=>{
+const on=isOil(f.t.value,f.title.value);$('#oilBox').hidden=!on;if(!on)return;
+$('#oilFields').hidden=!f.oilOn.checked;
+const n=i=>+f[i].value.replace(/\s/g,''),e={date:f.date.value||today,km:n('km'),next:{m:n('oilM'),km:n('oilKm')}};
+$('#oilInfo').textContent=e.next.m||e.next.km?'Następna wymiana: '+termText({t:'wrench',...oilTerm(e)}).toLowerCase()+(e.next.m&&e.next.km?', co nastąpi pierwsze.':'.'):''
+};
+$('dialog form').addEventListener('input',oil);oil();f.oilOn.sync=oil;
+f.until.fill=()=>{if(auto)f.until.value=validUntil(f.date.value,f.t.value)}
+}
+function remindForm(id){
+const r=car().rem.find(x=>x.id===id);
+const values=['Ubezpieczenie OC','Ubezpieczenie AC','Assistance','Badanie techniczne','Wymiana oleju','Wymiana rozrządu','Przegląd serwisowy','Serwis klimatyzacji','Wymiana opon','Winieta','Gwarancja','Inne'];
+const keys=['shield','shield','shield','calendar','wrench','wrench','wrench','wrench','tire','parking','shield','other'],byKm=[4,5,6];
+const ix=r?Math.max(0,values.findIndex(v=>r.title===v)):0;
+form(r?'Edytuj termin':'Dodaj termin','<label class="field">Rodzaj<span class="sel"><select name="kind">'+values.map((v,i)=>'<option value="'+i+'" '+(ix===i?'selected':'')+'>'+v+'</option>').join('')+'</select>'+ic('down',18)+'</span></label>'+field('Nazwa przypomnienia','title',r?.title||values[0])+
+'<label class="field">Przypomnij według<span class="sel"><select name="basis"><option value="date">Daty</option><option value="km" '+(r?.km&&!r.date?'selected':'')+'>Przebiegu</option><option value="both" '+(r?.km&&r.date?'selected':'')+'>Daty lub przebiegu (co pierwsze)</option></select>'+ic('down',18)+'</span></label><div id="limit"></div><p class="caption">Zbliżające się terminy zobaczysz w aplikacji: pomarańczowa kropka przy dzwonku. Telefon nie wysyła jeszcze powiadomień.</p>',d=>{
+if(!d.title)return error('Uzupełnij nazwę przypomnienia.');
+const row={id:r?.id||store.newId(),t:keys[+d.kind],title:d.title,...(d.basis!=='km'?{date:d.date}:{}),...(d.basis!=='date'?{km:+d.km}:{})};
+if(d.basis!=='date'&&!row.km)return error('Podaj przebieg większy od zera.');
+change((r?'zmiana terminu: ':'nowy termin: ')+row.title,c=>{
+const from=r?.src&&c.entries.find(e=>e.id===r.src);if(from?.next)row.src=r.src;else if(from&&row.date){from.until=row.date;row.src=r.src}else if(from)from.until=null;
+c.rem=[...c.rem.filter(x=>x.id!==row.id),row]});done('Zapisano termin');
+},'Zapisz termin',r?'delete:rem:'+id:'');
+const f=$('dialog form').elements;
+if(r&&!values.includes(r.title))f.kind.value=Math.max(0,keys.includes(r.t)?keys.indexOf(r.t):keys.length-1);
+function limit(){
+const b=f.basis.value,a=field(termWord(keys[+f.kind.value]).trim(),'date',r?.date||(b==='both'?addMonths(today,12):day(30)),'type="date" min="1900-01-01" max="2200-01-01" required'),k=field('Do przebiegu (km)','km',loc(r?.km||mileage()+10000),num);
+$('#limit').innerHTML=b==='date'?a:b==='km'?k:two(a,k)
+}
+f.basis.onchange=limit;f.kind.onchange=()=>{f.title.value=values[+f.kind.value];f.basis.value=+f.kind.value===4?'both':byKm.includes(+f.kind.value)?'km':'date';limit()};limit()
+}
+function mileageForm(){
+form('Stan licznika',field('Aktualny przebieg (km)','km',loc(mileage()),num)+'<p class="caption">Przebieg z najnowszych wpisów aktualizuje się automatycznie. Tutaj możesz dopisać kilometry przejechane od tego czasu.</p>',d=>{
+const min=Math.max(0,...car().entries.map(e=>e.km));if(+d.km<min)return error('W historii jest już wpis z przebiegiem '+loc(min)+' km.');change('przebieg: '+loc(+d.km)+' km',c=>{c.km=+d.km});done('Zaktualizowano przebieg')
+})
+}
+function editCar(id,onlyPhoto=false){
+const c=byId(id);draftPic=c?.pic??0;draftY=c?.y??50;
+form(onlyPhoto?'Tło samochodu':c?'Edytuj auto':'Dodaj auto',(onlyPhoto?'':field('Marka i model','name',c?.name,'required maxlength="34" placeholder="np. Toyota Corolla"')+
+two(field('Rocznik','year',c?.year||year,'type="number" inputmode="numeric" min="1886" max="'+(year+1)+'" required'),field('Silnik','engine',c?.engine,'maxlength="26" placeholder="np. 1.5 Hybrid"'))+
+two(field('Przebieg (km)','km',c?loc(Math.max(c.km,...c.entries.map(e=>e.km))):'0',num),field('Nr rejestracyjny','plate',c?.plate,'class="upper" maxlength="10" pattern="[A-Za-z0-9 ]*" title="Tylko litery, cyfry i odstęp" autocapitalize="characters" placeholder="np. QA 12345"')))+
+'<div class="sample"></div><div class="thumbs">'+names.map((n,j)=>btn('sample:'+j,photo({pic:j}),'thumb',n)).join('')+'</div><div id="crop" hidden><label class="field">Położenie kadru<input type="range" min="0" max="100" value="'+draftY+'" aria-label="Położenie kadru"></label></div>'+
+btn('upload',ic('photo')+'Wybierz zdjęcie z telefonu','ghost')+'<input id="upload" type="file" accept="image/jpeg,image/png,image/webp" hidden><p class="caption">Zdjęcie zostanie pomniejszone. Zobaczą je tylko osoby, które mają dostęp do tego auta.</p>',d=>{
+if(!onlyPhoto&&!d.name)return error('Podaj markę i model auta.');
+if(c&&!byId(c.id))return error('To auto nie jest już dostępne.');
+if(c&&!onlyPhoto&&+d.km<Math.max(0,...c.entries.map(e=>e.km)))return error('Przebieg nie może być niższy niż w historii auta.');
+const own=typeof draftPic==='string',entry={pic:own?'own':draftPic,y:draftY};
+if(!onlyPhoto)Object.assign(entry,{name:d.name,year:+d.year,engine:d.engine,km:+d.km,plate:d.plate.toUpperCase().replace(/\s+/g,' ')});
+const nid=store.saveCar(c?.id,entry,own&&draftPic!==c?.pic?draftPic:undefined);
+if(!c){wanted=nid;localSet('auto',nid);page='home'}
+done(onlyPhoto?'Zmieniono tło':c?'Zapisano zmiany':'Dodano auto',!c)
+},onlyPhoto?'Ustaw tło':c?'Zapisz zmiany':'Dodaj auto',c&&!onlyPhoto?'delcar:'+c.id:'',onlyPhoto?c.name:'');
+const input=$('#upload');
+input.onchange=async()=>{
+const f=input.files[0];if(!f)return;
+if(!['image/jpeg','image/webp','image/png'].includes(f.type)||f.size>40*1024*1024)return error('Wybierz zdjęcie JPG, PNG lub WebP do 40 MB.');
+const b=$('dialog form [type=submit]');b.disabled=true;
+try{const pic=await shrink(f);if(input!==$('#upload'))return;draftPic=pic;draftY=50;$('#crop input').value=50;sample()}catch{if(input===$('#upload'))error('Nie udało się odczytać pliku. Spróbuj innego zdjęcia.')}finally{b.disabled=false}
+};
+$('#crop input').oninput=e=>{draftY=+e.target.value;sample()};sample();
+}
+/** Pomniejsza zdjęcie do bezpiecznego rozmiaru; przy okazji znikają z niego dane o miejscu wykonania. */
+async function shrink(file){
+const url=URL.createObjectURL(file);
+try{
+const im=new Image();im.src=url;await im.decode();
+for(const [side,quality] of [[1600,.82],[1400,.76],[1200,.7],[1000,.62],[800,.55]]){
+const k=Math.min(1,side/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*k));cv.height=Math.max(1,Math.round(im.naturalHeight*k));
+const g=cv.getContext('2d');g.fillStyle='#151d26';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
+const out=cv.toDataURL('image/jpeg',quality);if(out.length<900000)return out
+}
+throw Error('size')
+}finally{URL.revokeObjectURL(url)}
+}
+function sample(){
+$('.sample').innerHTML=photo({pic:draftPic,y:draftY});$$('.thumb').forEach((el,i)=>el.classList.toggle('on',i===draftPic));$('#crop').hidden=typeof draftPic!=='string';$('#error').textContent=''
+}
+let pdfLibs;
+const loadingScripts={},script=src=>loadingScripts[src]??=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.append(e)});
+function loadPdf(){
+return pdfLibs??=script('lib/jspdf.umd.min.js').then(()=>Promise.all([script('lib/autotable.min.js'),script('lib/fonts.js'),script('lib/report.js')])).catch(e=>{pdfLibs=null;throw e})
+}
+const pick=(label,name,opts,current)=>'<label class="field">'+label+'<span class="sel"><select name="'+name+'">'+opts.map(([v,t])=>'<option value="'+v+'" '+(String(v)===String(current)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'+ic('down',18)+'</span></label>';
+const plural=(n,a,b,c)=>loc(n)+' '+(n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c);
+function reportForm(){
+loadPdf().catch(()=>{});
+const ys=[...new Set([String(year),...cars.flatMap(c=>c.entries.map(e=>e.date.slice(0,4)))])].sort().reverse();
+const parts=[['car','Dane auta i zdjęcie'],['sum','Podsumowanie kosztów'],['hist','Historia wpisów'],['notes','Notatki'],['rem','Terminy']];
+form('Raport PDF',pick('Samochód','which',[...cars.map(c=>[c.id,c.name+(c.plate?' ('+c.plate+')':'')]),['all','Wszystkie samochody']],car().id)+
+pick('Okres','range',[['all','Cały okres'],...ys.map(y=>[y,'Rok '+y]),['30','Ostatnie 30 dni'],['365','Ostatnie 12 miesięcy'],['own','Własny zakres dat']],page==='cost'?period:histPeriod)+
+'<div id="own" hidden>'+two(field('Od','from',year+'-01-01','type="date" min="1900-01-01" max="'+today+'"'),field('Do','to',today,'type="date" min="1900-01-01" max="'+today+'"'))+'</div>'+
+'<div><div class="legend">Zawartość</div><div class="checks">'+parts.map(([k,n])=>'<label class="check"><input type="checkbox" name="s_'+k+'" checked>'+n+'</label>').join('')+'</div></div>'+
+'<div><div class="legend">Kategorie</div><div class="wrap">'+Object.keys(types).map(t=>btn('rcat:'+t,types[t][0],'chip sel')).join('')+'</div></div><div class="count" id="count" aria-live="polite"></div>',async(d,b)=>{
+const o=options();if(d.range==='own'&&(!d.from||!d.to||d.from>d.to))return error('Data „Od” musi być wcześniejsza niż data „Do”.');
+if(!o.cats.length)return error('Zaznacz co najmniej jedną kategorię.');
+const sections=Object.fromEntries(parts.map(([k])=>[k,'s_'+k in d]));
+if(!sections.sum&&!sections.hist&&!sections.rem)return error('Zaznacz podsumowanie, historię lub terminy.');
+b.textContent='Tworzę raport…';
+try{
+await loadPdf();
+const blob=await makeReport({cars:o.data.map(x=>({...x,car:{...x.car,rem:[...x.car.rem].sort((a,b)=>a.date&&b.date?a.date.localeCompare(b.date):a.date?-1:b.date?1:a.km-b.km)}})),types,period:o.label,sections,loc,money,dt,today,mileageOf:kmOf,remText:(r,c)=>[termText(r),remLeft(r,kmOf(c))]});
+const name=('AutoDziennik '+(d.which==='all'?'wszystkie auta':byId(d.which).name)+' '+o.file).replaceAll('ł','l').replaceAll('Ł','L').normalize('NFD').replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,'-')+'.pdf';
+if(b.isConnected)deliver(blob,name,'Raport PDF jest gotowy')
+}catch{if(b.isConnected)error('Raport nie powstał. Spróbuj ponownie.')}
+},'Pobierz PDF','','Wybierz, co ma się znaleźć w raporcie');
+const f=$('dialog form');
+function options(){
+const v=f.elements,g=v.range.value,cats=$$('dialog .chip.sel').map(b=>b.dataset.a.split(':')[1]);
+const [a,b]=g==='all'?['','9999']:g==='30'?[day(-30),today]:g==='365'?[day(-365),today]:g==='own'?[v.from.value,v.to.value]:[g+'-01-01',g+'-12-31'];
+const data=(v.which.value==='all'?cars:[byId(v.which.value)||car()]).map(c=>({car:c,entries:sorted(c.entries.filter(e=>e.date>=a&&e.date<=b&&cats.includes(e.t)))}));
+return {cats,data,label:g==='all'?'cały okres':/^\d{4}$/.test(g)?'rok '+g:a&&b?dt(a)+' – '+dt(b):'',file:g==='all'?'caly okres':/^\d{4}$/.test(g)?g:a+'_'+b}
+}
+f.oninput=()=>{
+const v=f.elements;$('#own').hidden=v.range.value!=='own';v.s_notes.disabled=!v.s_hist.checked;$('#error').textContent='';
+const all=options().data.flatMap(x=>x.entries);$('#count').textContent=plural(all.length,'wpis','wpisy','wpisów')+' · '+money(sum(all))
+};f.oninput()
+}
+/** Zapis pliku: na komputerze od razu, na telefonie z wyborem „Zapisz” lub „Udostępnij”. */
+function deliver(blob,name,title){
+const file=new File([blob],name,{type:blob.type}),save=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+let share=false;try{share=matchMedia('(pointer:coarse)').matches&&!!navigator.canShare?.({files:[file]})}catch{}
+if(!share){save();dlg.close();notify(title);return}
+show(title,'<div class="stack"><p class="note">'+esc(name)+'</p>'+btn('savefile',ic('down',20)+'Zapisz w telefonie')+btn('sharefile',ic('users',20)+'Udostępnij lub wyślij','ghost')+'</div>');
+$('[data-a=savefile]').onclick=()=>{save();dlg.close()};
+$('[data-a=sharefile]').onclick=()=>navigator.share({files:[file],title:name}).then(()=>dlg.close()).catch(()=>{})
+}
+function protection(){
+show('Ochrona danych','<div class="stack">'+[['lock','Logowanie','E-mail i hasło. Hasła nie widzi nikt, nawet właściciel bazy.'],['users','Dostęp do auta','Auto widzą tylko właściciel i osoby, które zaprosił. Pilnuje tego serwer, nie tylko aplikacja.'],['shield','Połączenie i zapis','Dane są szyfrowane w drodze i na serwerach Google w Warszawie. Kopia w telefonie pozwala działać bez internetu, więc ustaw blokadę ekranu.'],['photo','Zdjęcia','Przed zapisem są pomniejszane i tracą informację o miejscu wykonania.'],['backup','Kopia zapasowa','Plik szyfrowany Twoim hasłem. Bez hasła nie da się go otworzyć.']].map(([icon,title,sub])=>'<div class="flex">'+badge(icon,'#69f1cf')+'<div><b>'+title+'</b><small>'+sub+'</small></div></div>').join('')+btn('account','Rozumiem')+'</div>')
+}
+const row=(a,icon,title,sub='',color='#69f1cf')=>btn(a,badge(icon,color)+'<span class="grow"><b>'+title+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span>','item');
+function accountSheet(){
+const u=store.me();if(!u)return;
+show('Konto i ustawienia','<div class="stack">'+btn('rename','<span class="avatar">'+esc(u.name[0].toUpperCase())+'</span><span class="grow"><b>'+esc(u.name)+'</b><small>'+esc(u.email)+'</small></span>'+ic('edit',18),'person w100')+(navigator.onLine?'':'<div class="obs"><b>Brak internetu</b>Możesz normalnie dodawać wpisy. Wyślą się same po powrocie połączenia.</div>')+
+(updates.ready?'<div class="obs"><b>Nowa wersja jest gotowa</b>Aktualizacja nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz'):'')+'<div class="panel">'+
+row('install','phone','Ikona na ekranie telefonu','Instalacja na Androidzie i iPhonie')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Masz wersję '+VERSION)+row('changelog','list','Historia aktualizacji')+row('info','shield','Ochrona danych')+
+row('logoutask','exit','Wyloguj','','#ffc177')+row('delaccount','trash','Usuń konto','','#ff8b89')+'</div></div>')
+}
+function changelogSheet(){
+show('Historia aktualizacji','<div class="stack">'+CHANGELOG.map(v=>'<div><h3>Wersja '+v.version+'</h3><small>'+dt(v.date,true)+'</small><ul class="changes">'+v.changes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('')+btn('account','Gotowe','ghost')+'</div>')
+}
+async function qrSvg(text){await script('lib/qr.js');const m=qrcode(0,'M');m.addData(text);m.make();return '<div class="qr">'+m.createSvgTag({cellSize:4,margin:0,scalable:true})+'</div>'}
+async function appQr(){
+let q='';try{q=await qrSvg(APP_URL)}catch{}
+show('Kod QR aplikacji','<div class="stack">'+q+'<p class="note center">'+APP_URL.replace('https://','')+'</p><p class="caption">Ten kod się nie zmienia, możesz go wydrukować. Otwiera aplikację, ale nie daje dostępu do Twoich aut.</p>'+btn('copy:app','Kopiuj adres','ghost')+'</div>')
+}
+function installSheet(){
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),inApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const steps=a=>'<ol class="changes">'+a.map(x=>'<li>'+x+'</li>').join('')+'</ol>';
+show('Ikona na ekranie telefonu','<div class="stack">'+(inApp?'<div class="obs"><b>Gotowe</b>Aplikacja jest już zainstalowana na tym urządzeniu.</div>':'')+(updates.prompt?btn('installnow',ic('phone',20)+'Zainstaluj teraz'):'')+
+(ios?['ios','android']:['android','ios']).map(k=>k==='ios'?'<div><h3>iPhone (Safari)</h3>'+steps(['Otwórz stronę w Safari.','Dotknij przycisku Udostępnij (kwadrat ze strzałką).','Wybierz „Do ekranu początkowego”, a potem „Dodaj”.'])+'</div>':'<div><h3>Android (Chrome)</h3>'+steps(['Otwórz menu ⋮ w prawym górnym rogu.','Wybierz „Dodaj do ekranu głównego” lub „Zainstaluj aplikację”.','Potwierdź.'])+'</div>').join('')+btn('account','Gotowe','ghost')+'</div>')
+}
+function backupSheet(){
+show('Kopia zapasowa','<div class="stack"><p class="caption">Dane są stale zapisywane na serwerze. Kopia do pliku to dodatkowe zabezpieczenie, na przykład przed przypadkowym usunięciem.</p>'+btn('backupsave',ic('down',20)+'Zapisz kopię do pliku')+btn('backupload',ic('backup',20)+'Wczytaj kopię z pliku','ghost')+'</div>')
+}
+const secret=(label,name,auto,extra='')=>'<label class="field">'+label+'<input type="password" data-raw="1" name="'+name+'" autocomplete="'+auto+'" required '+extra+'></label>';
+function backupSave(){
+if(!cars.length)return notify('Nie ma jeszcze aut do zapisania');
+form('Zapisz kopię',secret('Hasło do kopii','p1','new-password','minlength="8"')+secret('Powtórz hasło','p2','new-password')+'<p class="caption">Zapamiętaj to hasło. Bez niego nikt nie otworzy kopii, także Ty.</p>',async(d,b)=>{
+if(d.p1.length<8)return error('Użyj co najmniej 8 znaków.');if(d.p1!==d.p2)return error('Hasła się różnią.');
+b.textContent='Szyfruję…';const blob=await backup.pack(cars,d.p1);deliver(blob,'AutoDziennik-kopia-'+today+'.json','Kopia zapasowa jest gotowa')
+},'Zapisz kopię','','')
+}
+function backupLoad(){
+form('Wczytaj kopię','<label class="field">Plik kopii<input type="file" name="file" accept=".json,application/json" required></label>'+secret('Hasło do kopii','p1','off')+'<p class="caption">Auta z kopii zostaną dodane jako nowe. Obecne dane się nie zmienią.</p>',async(d,b)=>{
+b.textContent='Odczytuję…';let list;
+try{list=await backup.unpack(d.file,d.p1)}catch(x){return error(x.message==='password'?'Złe hasło albo uszkodzony plik.':'To nie jest plik kopii AutoDziennika.')}
+const have=new Set(cars.map(c=>c.id));
+form('Co wczytać?','<div>'+list.map((c,i)=>'<label class="check"><input type="checkbox" name="c'+i+'" '+(have.has(c.id)?'':'checked')+'>'+esc(c.name)+' ('+plural(c.entries.length,'wpis','wpisy','wpisów')+')'+(have.has(c.id)?', masz już to auto':'')+'</label>').join('')+'</div>',e=>{
+const chosen=list.filter((_,i)=>'c'+i in e);if(!chosen.length)return error('Zaznacz co najmniej jedno auto.');
+store.importCars(chosen);page='car';done('Wczytano: '+plural(chosen.length,'auto','auta','aut'),true)
+},'Wczytaj','','')
+},'Dalej','','')
+}
+const mine=c=>c.people.some(p=>p.me&&p.owner),others=c=>c.people.filter(p=>!p.me).map(p=>p.name);
+function deleteCar(id){
+const c=byId(id);if(!c)return;const own=mine(c),n=others(c);
+show(own?'Usunąć auto?':'Usunąć auto u siebie?','<div class="stack"><p class="note">'+(own?'Auto razem z historią ('+plural(c.entries.length,'wpis','wpisy','wpisów')+') trafi do kosza. Możesz je przywrócić przez 30 dni.'+(n.length?'\n\nTo auto zniknie też u: '+esc(n.join(', '))+'.':''):'Auto zniknie tylko z Twojego garażu. '+esc(n.join(', '))+' nadal będzie mieć wszystkie dane.')+'</p><div class="two">'+btn('editcar:'+id,'Anuluj','ghost')+btn('delcarok:'+id,own?'Do kosza':'Usuń u mnie','btn danger')+'</div></div>',c.name)
+}
+function trashSheet(){
+show('Kosz',trash.length?'<div class="stack">'+trash.map(c=>'<div class="gcar"><div class="thumbnail">'+photo(c)+'</div><div class="grow"><span><b>'+esc(c.name)+'</b><small>'+plural(c.entries.length,'wpis','wpisy','wpisów')+sep+'do '+dt(c.gone)+'</small></span></div>'+btn('restore:'+c.id,ic('restore',20),'circle','Przywróć '+c.name)+btn('purge:'+c.id,ic('trash',19),'circle danger','Usuń na zawsze '+c.name)+'</div>').join('')+'<p class="caption">Po upływie terminu auto usuwa się na zawsze, gdy otworzysz aplikację.</p></div>':'<div class="empty">Kosz jest pusty.</div>')
+}
+const when=d=>dateStr(d)===today?'dzisiaj, '+d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):dt(dateStr(d));
+function shareSheet(id){
+const c=byId(id);if(!c)return;const own=mine(c);
+show('Wspólne auto','<div class="stack"><p class="caption">Każda z tych osób widzi to samo auto. Nowe wpisy i zmiany pojawiają się od razu u wszystkich.</p><div>'+c.people.map(p=>'<div class="person"><span class="avatar">'+esc((p.name[0]||'?').toUpperCase())+'</span><div class="grow"><b>'+esc(p.name)+(p.me?' (Ty)':'')+'</b><small>'+(p.owner?'Właściciel':'Może dodawać i zmieniać wpisy')+'</small></div>'+(own&&!p.owner?btn('kick:'+id+':'+p.uid,ic('x',18),'circle','Odbierz dostęp: '+p.name):'')+'</div>').join('')+'</div>'+
+(own?btn('invite:'+id,ic('plus',20)+'Zaproś osobę'):'<p class="caption">Nowe osoby może zaprosić właściciel auta.</p>')+
+'<div><div class="legend">Ostatnie zmiany</div><div class="log" id="log"><p class="caption">Wczytuję…</p></div></div></div>',c.name);
+const box=$('#log');
+store.history(id).then(a=>{box.innerHTML=a.length?a.map(l=>'<div><b>'+esc(l.me?'Ty':l.name)+'</b> · '+esc(l.what)+'<small>'+when(l.at)+'</small></div>').join(''):'<p class="caption">Tu pojawi się, kto i co zmienił.</p>'}).catch(()=>{box.innerHTML='<p class="caption">Lista zmian wymaga internetu.</p>'})
+}
+const showCode=c=>c.slice(0,5)+'-'+c.slice(5);
+async function inviteSheet(id,scope){
+const c=byId(id);if(!c)return;const own=cars.filter(mine);
+if(!scope&&own.length>1)return show('Co udostępnić?','<div class="stack">'+btn('invite:'+id+':one','Tylko '+esc(c.name))+btn('invite:'+id+':all','Wszystkie moje auta ('+own.length+')','ghost')+'</div>');
+show('Zaproś osobę','<div class="empty">Tworzę kod…</div>');const mark=$('.sheetbody');
+try{
+const code=await store.invite(scope==='all'?own.map(x=>x.id):[id]),link=APP_URL+'#dolacz-'+code;let q='';try{q=await qrSvg(link)}catch{}
+if(!mark.isConnected)return;
+show('Zaproś osobę','<div class="stack">'+q+'<div class="code">'+showCode(code)+'</div><p class="caption">Druga osoba skanuje kod aparatem albo wpisuje go w aplikacji („Mam kod wspólnego auta”). Kod działa raz i jest ważny 7 dni.</p>'+btn('sendlink',ic('users',20)+'Wyślij zaproszenie')+btn('share:'+id,'Gotowe','ghost')+'</div>',scope==='all'?'Wszystkie moje auta':c.name);
+$('[data-a=sendlink]').onclick=async()=>{const text='Zapraszam do wspólnego auta w AutoDzienniku. Kod: '+showCode(code);if(navigator.share)navigator.share({title:'AutoDziennik',text,url:link}).catch(()=>{});else copy(text+' '+link)}
+}catch(x){if(mark.isConnected){dlg.close();notify(problem(x))}}
+}
+function copy(text){navigator.clipboard.writeText(text).then(()=>notify('Skopiowano')).catch(()=>notify('Nie udało się skopiować'))}
+function joinForm(code=''){
+form('Wspólne auto',field('Kod od właściciela auta','code',code?showCode(code):'','required maxlength="14" class="upper" autocomplete="off" autocapitalize="characters" placeholder="np. K7MQA-4XPRT"')+'<p class="caption">Kod dostaniesz od osoby, która ma już to auto w swojej aplikacji.</p>',async(d,b)=>{
+const c=d.code.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==10)return error('Kod ma 10 liter i cyfr. Sprawdź, czy jest wpisany w całości.');
+if(!signed){pendingCode=c;localSet('kod',c);return show('Jeszcze konto','<div class="stack"><p class="note">Kod jest zapamiętany. Załóż konto albo się zaloguj, a auto wczyta się od razu.</p>'+btn('newbase',ic('plus',21)+'Załóż konto')+btn('login',ic('lock',20)+'Mam już konto','ghost')+'</div>')}
+b.textContent='Wczytuję…';
+try{const res=await store.join(c);pendingCode='';localSet('kod',null);wanted=res.ids[0];localSet('auto',wanted);page='home';done('Wczytano: '+plural(res.ids.length,'auto','auta','aut')+' od: '+res.from,true)}
+catch(x){if(/-code$/.test(x.code||'')){pendingCode='';localSet('kod',null)}throw x}
+},'Wczytaj auto','','')
+}
+const mail=v=>'<label class="field">E-mail<input type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" required maxlength="120" value="'+esc(v||'')+'"></label>';
+function loginForm(v=''){
+form('Wczytaj moje dane',mail(v)+secret('Hasło','password','current-password')+btn('forgot','Nie pamiętam hasła','txtbtn'),async(d,b)=>{b.textContent='Loguję…';localSet('auto',null);wanted=null;await store.login(d.email,d.password);dlg.close();notify('Zalogowano')},'Zaloguj','','')
+}
+function registerForm(){
+form('Utwórz nową bazę',field('Imię','name','','required maxlength="30" autocomplete="given-name" placeholder="Widoczne przy wspólnych autach"')+mail()+secret('Hasło (co najmniej 8 znaków)','password','new-password','minlength="8"')+'<p class="caption">Tym e-mailem i hasłem wczytasz swoje dane na każdym telefonie.</p>',async(d,b)=>{
+if(!d.name)return error('Podaj imię.');if(d.password.length<8)return error('Hasło jest za krótkie. Użyj co najmniej 8 znaków.');
+b.textContent='Zakładam konto…';await store.register(d.name,d.email,d.password);dlg.close();render();notify('Konto jest gotowe')},'Załóż konto','','')
+}
+function forgotForm(v){
+form('Nowe hasło',mail(v)+'<p class="caption">Wyślemy link do ustawienia nowego hasła. Sprawdź też folder ze spamem.</p>',async d=>{await store.resetPassword(d.email);dlg.close();notify('Jeśli konto istnieje, link jest już w drodze')},'Wyślij link','','')
+}
+async function logoutAsk(){
+show('Wylogować?','<div class="empty">Sprawdzam, czy wszystko jest zapisane…</div>');const mark=$('.sheetbody'),ok=await store.synced();if(!mark.isConnected)return;
+show('Wylogować?','<div class="stack"><p class="note">'+(ok?'Dane są bezpieczne na serwerze. Wczytasz je po ponownym zalogowaniu.':'Część zmian nie dotarła jeszcze na serwer. Jeśli wylogujesz się teraz, przepadną. Połącz się z internetem i spróbuj za chwilę.')+'</p><div class="two">'+btn('account','Anuluj','ghost')+btn('logout',ok?'Wyloguj':'Wyloguj mimo to','btn'+(ok?'':' danger'))+'</div></div>')
+}
+function deleteAccountForm(){
+const own=[...cars,...trash].filter(mine);
+form('Usunąć konto?','<p class="note">Konto i Twoje auta z całą historią ('+plural(own.length,'auto','auta','aut')+') znikną na zawsze, także u osób, którym je udostępniasz. Tego nie da się cofnąć. Auta udostępnione Ci przez innych zostaną u nich.</p>'+secret('Wpisz hasło, żeby potwierdzić','password','current-password'),async(d,b)=>{b.textContent='Usuwam…';await store.deleteAccount(d.password);localSet('auto',null);location.reload()},'Usuń konto na zawsze','','');
+$('dialog form [type=submit]').classList.add('danger')
+}
+function remove(kind,id){
+const obj=car()[kind].find(x=>x.id===id);if(!obj)return;
+show(kind==='rem'?'Usunąć termin?':'Usunąć wpis?','<div class="stack"><p class="note">'+esc(obj.title)+'</p>'+(kind==='entries'&&car().rem.some(r=>r.src===id)?'<p class="caption">Zniknie też termin utworzony z tego wpisu.</p>':'')+'<div class="two">'+btn((kind==='rem'?'remind:':'entry:')+id,'Anuluj','ghost')+btn('confirm:'+kind+':'+id,'Usuń','btn danger')+'</div></div>',car().name)
+}
+document.addEventListener('input',ev=>{if(ev.target.dataset?.num)groupInput(ev.target)});
+document.addEventListener('click',ev=>{
+const el=ev.target.closest('button[data-a]');if(!el)return;
+const [key,x,y]=el.dataset.a.split(':');
+if(!cars.length&&['entry','remind','mileage','photo','report','choose'].includes(key))return editCar();
+switch(key){
+case 'close':dlg.close();break;
+case 'page':navigate(x);break;
+case 'info':protection();break;
+case 'account':accountSheet();break;
+case 'rename':form('Twoje imię',field('Imię','name',store.me().name,'required maxlength="30"'),async d=>{if(!d.name)return error('Podaj imię.');await store.rename(d.name);done('Zapisano imię')},'Zapisz','','');break;
+case 'changelog':changelogSheet();break;
+case 'appqr':appQr();break;
+case 'copy':copy(APP_URL);break;
+case 'install':installSheet();break;
+case 'installnow':updates.prompt?.prompt();updates.prompt=null;dlg.close();break;
+case 'backup':backupSheet();break;
+case 'backupsave':backupSave();break;
+case 'backupload':backupLoad();break;
+case 'update':updates.apply();break;
+case 'checkupdate':{notify('Sprawdzam…');updates.check().then(v=>{if(updates.ready)accountSheet();else notify(v==='offline'?'Brak połączenia z internetem':v==='pending'?'Pobieram nową wersję, za chwilę będzie gotowa':'Masz najnowszą wersję '+VERSION)});break}
+case 'logoutask':logoutAsk();break;
+case 'delaccount':deleteAccountForm();break;
+case 'forgot':forgotForm($('dialog [name=email]')?.value);break;
+case 'choose':show('Wybierz auto',garage(true));break;
+case 'pick':select(x);dlg.close();navigate(page==='car'?'home':page);break;
+case 'photo':editCar(car().id,true);break;
+case 'editcar':editCar(x);break;
+case 'sample':draftPic=+x;sample();break;
+case 'upload':$('#upload').click();break;
+case 'mileage':mileageForm();break;
+case 'entry':entryForm(x);break;
+case 'remind':remindForm(x);break;
+case 'type':{
+const f=$('dialog form').elements,old=f.t.value;
+if(f.title.value===types[old][2]||!f.title.value||Object.values(types).some(a=>a[2]===f.title.value))f.title.value=types[x][2];
+f.t.value=x;$$('.pick').forEach(p=>p.classList.toggle('sel',p===el));$('#litres').hidden=x!=='fuel';f.l.disabled=x!=='fuel';$('#untilBox').hidden=!untilTypes.includes(x);$('#dateLabel').textContent=dateLabel[x]||'Data';f.until.fill();f.oilOn.sync();break}
+case 'annual':navigate('cost',true);break;
+case 'period':period=x;render(false);break;
+case 'filter':ft=x;render(false);break;
+case 'everyyear':histPeriod='all';render(false);break;
+case 'report':reportForm();break;
+case 'delcar':deleteCar(x);break;
+case 'delcarok':{const c=byId(x);if(!c)return dlg.close();const own=mine(c);if(own)store.setGone(x,day(30));else store.leave(x);cars=cars.filter(k=>k!==c);if(own)trash=[...trash,{...c,gone:day(30)}];page='car';done(own?'Auto jest w koszu':'Usunięto auto z Twojego garażu',true);break}
+case 'trash':trashSheet();break;
+case 'restore':store.setGone(x,null);wanted=x;localSet('auto',x);page='car';done('Przywrócono auto',true);break;
+case 'purge':{const c=trash.find(k=>k.id===x);if(c)show('Usunąć na zawsze?','<div class="stack"><p class="note">Auta '+esc(c.name)+' i jego historii nie będzie można odzyskać.</p><div class="two">'+btn('trash','Anuluj','ghost')+btn('purgeok:'+x,'Usuń','btn danger')+'</div></div>');break}
+case 'purgeok':el.disabled=true;store.purge(x).then(()=>{dlg.close();notify('Usunięto na zawsze')}).catch(e=>{dlg.close();notify(problem(e))});break;
+case 'share':shareSheet(x);break;
+case 'invite':inviteSheet(x,y);break;
+case 'kick':{const c=byId(x),p=c?.people.find(k=>k.uid===y);if(!p)break;show('Odebrać dostęp?','<div class="stack"><p class="note">'+esc(p.name)+' nie zobaczy już tego auta. Wpisy tej osoby zostaną. Niewykorzystane kody zaproszeń do tego auta stracą ważność.</p><div class="two">'+btn('share:'+x,'Anuluj','ghost')+btn('kickok:'+x+':'+y,'Odbierz','btn danger')+'</div></div>',c.name);break}
+case 'kickok':store.leave(x,y);dlg.close();notify('Odebrano dostęp');break;
+case 'join':joinForm(pendingCode);break;
+case 'logout':el.disabled=true;store.logout().finally(()=>{localSet('auto',null);location.reload()});break;
+case 'login':loginForm();break;
+case 'newbase':registerForm();break;
+case 'rcat':{const on=el.classList.toggle('sel');el.setAttribute('aria-pressed',on);$('dialog form').oninput();break}
+case 'fromcost':case 'part':histPeriod=period;ft=x||'all';page='book';q='';render();break;
+case 'delete':remove(x,y);break;
+case 'confirm':{const what=car()[x].find(k=>k.id===y)?.title;if(what!==undefined)change((x==='rem'?'usunięty termin: ':'usunięty wpis: ')+what,c=>{c[x]=c[x].filter(k=>k.id!==y);if(x==='entries')c.rem=c.rem.filter(k=>k.src!==y)});done(x==='rem'?'Usunięto termin':'Usunięto wpis');break}
+}
+});
+let start;
+main.addEventListener('touchstart',ev=>{start=ev.target.closest('.view')&&ev.touches.length===1?ev.touches[0]:null},{passive:true});
+main.addEventListener('touchend',ev=>{if(!start)return;const dx=ev.changedTouches[0].clientX-start.clientX,dy=ev.changedTouches[0].clientY-start.clientY;start=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){select(cars[(idx+(dx<0?1:-1)+cars.length)%cars.length].id);render(false)}},{passive:true});
+dlg.addEventListener('click',ev=>{if(ev.target!==dlg)return;let r=dlg.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)dlg.close()});
+dlg.addEventListener('close',()=>{if(!dlg.open)dlg.replaceChildren()});
+// ---------- dane na żywo ----------
+function refresh(){
+if(document.activeElement?.id==='query'&&page==='book'&&cars.length){header();$('#results').innerHTML=results();return}
+render(false)
+}
+const purging=new Set();
+let changeTimer,changes=[];
+store.start({
+auth(on){
+signed=on;ready=false;cars=[];trash=[];render();
+if(on){pendingCode=pendingCode||localGet('kod')||'';if(pendingCode)joinForm(pendingCode)}
+else if(pendingCode)joinForm(pendingCode)
+},
+data(d){
+ready=d.loaded&&d.cars.every(c=>c.ready)||ready&&d.loaded;if(!ready&&d.loaded)setTimeout(()=>{if(!ready&&signed){ready=true;refresh()}},4000);
+cars=d.cars;trash=d.trash;const i=cars.findIndex(c=>c.id===wanted);idx=i>=0?i:Math.max(0,Math.min(idx,cars.length-1));refresh();
+for(const c of trash)if(c.gone<today&&navigator.onLine&&!purging.has(c.id)){purging.add(c.id);store.purge(c.id).catch(()=>{})}
+},
+change(e){
+changes.push(e);clearTimeout(changeTimer);
+changeTimer=setTimeout(()=>{const l=changes;changes=[];const e=l[0],c=byId(e.carId);if(!c)return;notify(l.length>1?'Nowe zmiany od innych osób: '+l.length:personName(e.uid,c)+' · '+(e.added?'nowy wpis: ':'zmiana: ')+e.title+(cars.length>1?' ('+c.name+')':''))},400)
+},
+error(e){console.error(e);if(signed)notify(problem(e))}
+});
+const invited=location.hash.match(/^#dolacz-([A-Za-z0-9]{10})$/);
+if(invited){pendingCode=invited[1].toUpperCase();localSet('kod',pendingCode);window.history.replaceState(null,'',location.pathname+location.search)}
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#dolacz-([A-Za-z0-9]{10})$/);if(m){pendingCode=m[1].toUpperCase();localSet('kod',pendingCode);window.history.replaceState(null,'',location.pathname+location.search);joinForm(pendingCode)}});
+for(const n of ['online','offline'])addEventListener(n,()=>{if(signed&&ready)header()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&day()!==today&&signed&&ready)refresh()});
+updates.start(()=>{if(signed&&ready)header();notify('Jest nowa wersja. Zaktualizujesz ją w „Konto”.')});
+render();

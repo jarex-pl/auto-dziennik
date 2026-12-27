@@ -1,0 +1,11 @@
+// Publiczna konfiguracja projektu Firebase (to nie jest hasło – dostępu do danych pilnują logowanie i firestore.rules).
+export const firebaseConfig = {
+  apiKey: "AIzaSyBV8toG9feNwDl92XXoScvlXeAsfC3aXzU",
+  authDomain: "auto-dziennik-aec75.firebaseapp.com",
+  projectId: "auto-dziennik-aec75",
+  storageBucket: "auto-dziennik-aec75.firebasestorage.app",
+  messagingSenderId: "465656816339",
+  appId: "1:465656816339:web:caaf59abdedf4f6587aa26"
+};
+// Stały adres aplikacji. Prowadzi do niego kod QR, więc nie wolno go zmieniać.
+export const APP_URL = "https://jarex-pl.github.io/auto-dziennik/";
