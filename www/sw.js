@@ -1,5 +1,5 @@
 // Plik tworzony przez `npm run build`. Nie edytuj ręcznie.
-const CACHE = 'autodziennik-1.0.0-ff213193ee';
+const CACHE = 'autodziennik-1.0.0-2483b8f3bc';
 const FILES = [
  "./",
  "fonts/inter-latin-ext.woff2",
