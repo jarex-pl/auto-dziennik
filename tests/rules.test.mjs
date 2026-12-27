@@ -69,4 +69,10 @@ test('zdjęcie: tylko JPEG i tylko dla osób z dostępem', async () => {
   await assertSucceeds(setDoc(doc(marek, CAR, 'media/photo'), p('marek', jpg))); await assertFails(setDoc(doc(obcy, CAR, 'media/photo'), p('obcy', jpg)));
   await assertFails(setDoc(doc(marek, CAR, 'media/photo'), p('marek', 'data:text/html;base64,AAAA'))); await assertFails(setDoc(doc(marek, CAR, 'media/inne'), p('marek', jpg))); await assertFails(getDoc(doc(obcy, CAR, 'media/photo')));
 });
+test('terminy: wizyta z godziną i powiadomieniami', async () => {
+  const t = (o = {}) => ({ t: 'wrench', title: 'Wizyta', date: '2027-01-01', time: '10:30', place: 'Warsztat', notify: [1440, 60], by: 'marek', mod: 'marek', at: serverTimestamp(), ...o });
+  await assertSucceeds(setDoc(doc(marek, CAR, 'terms/T'), t())); await assertFails(setDoc(doc(obcy, CAR, 'terms/T'), t({ mod: 'obcy' })));
+  for (const o of [{ time: '99:99' }, { place: 'x'.repeat(101) }, { notify: 'tak' }, { obce: 1 }, { dane: 'x' }]) await assertFails(setDoc(doc(marek, CAR, 'terms/T'), t(o)));
+  await assertSucceeds(setDoc(doc(marek, CAR, 'terms/T'), t({ dane: { a: 1 } })));
+});
 test('reszta bazy jest zamknięta', async () => { await assertFails(setDoc(doc(ola, 'inne/x'), { a: 1 })); await assertFails(getDoc(doc(ola, 'inne/x'))); });

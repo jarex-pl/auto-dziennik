@@ -1,6 +1,6 @@
 // Sprawdza na wirtualnym telefonie funkcje APK (zapis pliku, schowek, wybór zdjęcia, przycisk Wstecz) przez podgląd WebView wersji testowej.
 import { execSync } from 'node:child_process';
-const sh = (c) => execSync('adb ' + c).toString().trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const sh = (c) => { try { return execSync('adb ' + c, { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return 'BŁĄD: ' + String(e.stderr || e.message).trim().slice(0, 200); } }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const pid = sh('shell pidof pl.jarex.autodziennik'); sh(`forward tcp:9333 localabstract:webview_devtools_remote_${pid}`);
 const page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((x) => x.url.includes('auto-dziennik'));
 const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
@@ -40,6 +40,6 @@ await wait(Math.max(0, soon + 8000 - Date.now()));
 out.powiadomienie = sh('shell dumpsys notification --noredact').split('\n').filter((l) => /android\.title=|android\.text=/.test(l) && /Wizyta|Audi/.test(l)).slice(0, 3);
 sh('shell cmd statusbar expand-notifications'); await wait(2500); sh('shell screencap -p /sdcard/w3.png'); sh('pull /sdcard/w3.png out/8-powiadomienie.png'); sh('shell cmd statusbar collapse'); await wait(1000);
 out.wierszListy = await tap('Ubezpieczenie OC'); await wait(1500); out.poDotknieciu = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity/.test(l))?.trim();
-sh('shell am force-stop pl.jarex.autodziennik'); await wait(500); sh('shell am start -W -n pl.jarex.autodziennik/.Podglad'); await wait(1500);
-out.praca = sh('shell cmd jobscheduler run -f pl.jarex.autodziennik 1'); await wait(9000); out.bledy = sh('logcat -d').split('\n').filter((l) => /FATAL EXCEPTION|AndroidRuntime: (java|Caused)/.test(l)).slice(-5);
+sh('shell input keyevent 3'); await wait(1500); sh('shell am kill pl.jarex.autodziennik'); await wait(1500);
+out.praca = sh('shell cmd jobscheduler run -f pl.jarex.autodziennik 1'); await wait(9000); out.wTle = sh('shell dumpsys jobscheduler').split('\n').filter((l) => /RUNNABLE|Executing|Running for/i.test(l) || /autodziennik.*Odswiez/.test(l)).slice(0, 5); await wait(36000); out.poPracy = sh('shell dumpsys jobscheduler').split('\n').filter((l) => /autodziennik/.test(l) && /(START|STOP)/.test(l)).slice(-4); out.bledy = sh('logcat -d').split('\n').filter((l) => /FATAL EXCEPTION|AndroidRuntime: (java|Caused)/.test(l)).slice(-5);
 console.log(JSON.stringify(out, null, 1)); process.exit(0);

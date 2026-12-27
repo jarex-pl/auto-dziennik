@@ -64,6 +64,14 @@ await step('wpisy: paliwo, olej z interwałem, polisa', async () => {
   await a.tap('entry'); await a.tap('type:shield'); await a.set('km', '50200'); await a.set('cost', '1200'); await a.ok(); await a.see('1 200 zł');
   await a.tap('page:rem'); await a.see('lub 60 200 km'); await a.see('Ubezpieczenie OC'); assert.equal((await a.text()).split('Wymiana oleju').length, 2);
 });
+await step('wizyta z godziną, powiadomienie i wpis z terminu', async () => {
+  await a.tap('page:rem'); await a.tap('remind'); await a.p.waitForSelector('#dialog img.plate'); await a.set('place', 'Warsztat Testowy, Lublin'); await a.set('time', '08:15');
+  assert.equal(await a.p.locator('#notifyChips .sel').count(), 2); await a.p.locator('#notifyChips button', { hasText: '2 godziny' }).click(); await a.shot('wizyta'); await a.ok(); await a.see('08:15'); await a.see('Warsztat Testowy'); await a.see('Jutro');
+  await a.p.reload(); await a.tap('page:rem'); await a.p.locator('#main .item', { hasText: 'Wizyta u mechanika' }).click(); assert.equal(await a.p.locator('#notifyChips .sel').count(), 3);
+  const [d] = await Promise.all([a.p.waitForEvent('download'), a.tapLike('ics:').then(() => a.p.locator('[data-a=savefile]').click({ timeout: 3000 }).catch(() => {}))]); const ics = readFileSync(await d.path(), 'utf8'); assert.match(ics, /TRIGGER:-PT120M/); assert.match(ics, /LOCATION:Warsztat Testowy\\, Lublin/); await a.p.evaluate(() => document.querySelector('#dialog').close());
+  await a.p.locator('#main .item', { hasText: 'Wizyta u mechanika' }).click(); await a.tapLike('termdone:'); assert.equal(await a.p.inputValue('#dialog [name=title]'), 'Wizyta u mechanika'); await a.set('cost', '10'); await a.ok(); await a.see('Wizyta u mechanika'); await a.tap('page:rem'); await a.gone('Wizyta u mechanika');
+  await a.tap('remind'); await a.p.selectOption('#dialog [name=kind]', { label: 'Ubezpieczenie AC' }); assert.ok(await a.p.locator('#dialog [name=time]').count() === 0); await a.ok(); await a.see('Ubezpieczenie AC');
+});
 await step('własne zdjęcie auta', async () => {
   await a.tap('page:home'); await a.tap('photo'); await a.p.setInputFiles('#upload', 'www/garaz.png'); await a.p.waitForSelector('#crop:not([hidden])'); await a.ok();
   await a.p.waitForSelector('.hero .own img'); assert.match(await a.p.getAttribute('.hero .own img', 'src'), /^data:image\/jpeg/); await a.shot('pulpit');

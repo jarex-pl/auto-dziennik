@@ -60,3 +60,4 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}#mobile .navbtn{hei
 .sample .bgpic:not(.own) img.sprite{transform:translateX(-52%)}.start .pic{height:auto;aspect-ratio:2.2}
 .subcar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:6px}.subcar small{margin:0!important}.subcar .plate{height:24px;border-radius:4px}
 input[type=time]{min-height:50px;appearance:none}
+#notifyInfo{margin-top:10px}
