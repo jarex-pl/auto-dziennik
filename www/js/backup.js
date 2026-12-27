@@ -32,7 +32,7 @@ export async function unpack(file, password) {
   // Zawartość pliku porządkujemy do postaci, którą przyjmie baza.
   return list.slice(0, 50).map((c) => ({
     id: text(c.id, 40), name: text(c.name, 34) || 'Auto', year: whole(c.year, 3000), engine: text(c.engine, 26), plate: text(c.plate, 10).toUpperCase().replace(/[^A-Z0-9 ]/g, ''),
-    km: whole(c.km, 9999999), y: whole(c.y, 100), pic: typeof c.pic === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.pic) && c.pic.length < 1000000 ? c.pic : [0, 1, 2].includes(c.pic) ? c.pic : 0,
+    km: whole(c.km, 9999999), y: whole(c.y, 100), pic: typeof c.pic === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+(#kadr=[\d.,]+)?$/.test(c.pic) && c.pic.length < 1000000 ? c.pic : [0, 1, 2].includes(c.pic) ? c.pic : 0,
     oil: c.oil ? { m: whole(c.oil.m, 999), km: whole(c.oil.km, 9999999) } : null,
     entries: (c.entries || []).filter((e) => day(e.date)).map((e) => ({ id: text(e.id, 40), t: kind(e.t), title: text(e.title, 80) || 'Wpis', date: e.date, km: whole(e.km, 9999999), cost: whole(e.cost, 999999999),
       l: e.l > 0 && e.l < 1e7 ? Number(e.l) : null, until: day(e.until), next: e.next ? { m: whole(e.next.m, 999), km: whole(e.next.km, 9999999) } : null, note: text(e.note, 1000) })),

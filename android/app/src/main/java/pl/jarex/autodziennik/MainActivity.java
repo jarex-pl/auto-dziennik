@@ -2,10 +2,13 @@ package pl.jarex.autodziennik;
 
 import android.Manifest;
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
@@ -28,7 +31,10 @@ import android.widget.FrameLayout;
 import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
 /** Okno aplikacji. Ekrany pochodzą ze strony i aktualizują się same; tu są tylko funkcje telefonu: pliki, wysyłanie, schowek. */
@@ -88,6 +94,8 @@ public class MainActivity extends Activity {
     private Object handle(JSONObject m) throws Exception {
         String type = m.getString("type");
         if (type.equals("start")) { JSONObject r = route; route = null; return r == null ? (Object) true : r; }
+        if (type.equals("pin")) return pin(m.getString("data"));
+        if (type.equals("install")) { install(m.getString("data"), m.optString("id")); return null; }
         if (type.equals("perm")) return Alarmy.allowed(this);
         if (type.equals("test")) return Alarmy.show(this, "AutoDziennik", "Powiadomienia działają. Tak będzie wyglądać przypomnienie o wizycie.", "", "");
         if (type.equals("ask")) {
@@ -135,6 +143,44 @@ public class MainActivity extends Activity {
             return true;
         }
         return false;
+    }
+
+    /** Prosi ekran główny o dodanie widgetu, bez szukania go na liście. */
+    private boolean pin(String kind) {
+        AppWidgetManager m = getSystemService(AppWidgetManager.class);
+        Class<?> cls = kind.equals("terminy") ? Widgety.Terminy.class : kind.equals("dziennik") ? Widgety.Dziennik.class : Widgety.Auto.class;
+        return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(this, cls), null, null);
+    }
+
+    /** Pobiera nową instalkę wyłącznie z naszej strony i uruchamia systemowy instalator. System sam sprawdza podpis. */
+    private void install(String name, String id) {
+        if (!name.matches("AutoDziennik-[0-9.]+\\.apk")) { web.post(() -> answer(id, false)); return; }
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                File dir = new File(getCacheDir(), "wysylka");
+                dir.mkdirs();
+                File f = new File(dir, name);
+                HttpsURLConnection c = (HttpsURLConnection) new URL(HOME + name).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setUseCaches(false);
+                if (c.getResponseCode() == 200) {
+                    try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(f)) { byte[] b = new byte[16384]; for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n); }
+                    PackageInfo info = getPackageManager().getPackageArchiveInfo(f.getPath(), 0);
+                    if (info != null && getPackageName().equals(info.packageName)) {
+                        Uri u = FileProvider.getUriForFile(this, "pl.jarex.autodziennik.pliki", f);
+                        startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+                        ok = true;
+                    }
+                }
+            } catch (Exception ignored) { }
+            boolean result = ok;
+            web.post(() -> answer(id, result));
+        }).start();
+    }
+    private void answer(String id, boolean ok) {
+        if (id.matches("[a-z0-9]+")) web.evaluateJavascript("window.droidAnswer&&window.droidAnswer('" + id + "'," + ok + ")", null);
     }
 
     private class Client extends WebViewClient {

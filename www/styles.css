@@ -47,17 +47,26 @@ input[type=file]{padding:10px}input[type=date]{min-height:50px}.danger .grow{col
 /* Proporcje na telefonie */
 @media(max-width:860px){
 .headbar{height:58px}main{padding-top:6px}.hero h1{font-size:clamp(20px,6.3vw,31px)}
-.view:has(.own){aspect-ratio:calc(var(--ratio,2)*.94);margin-top:4px}.view:has(.own) .bgpic{height:94%!important;top:3%}.view:has(.own):after{background:linear-gradient(180deg,var(--bg) 3%,transparent 13%,transparent 80%,var(--bg) 97%)}
 .metrics{padding:12px 0;margin-top:4px;border-radius:17px}.metric b{font-size:clamp(20px,5.7vw,26px);margin-top:3px}.metric span{font-size:13px}
 .columns{gap:8px;margin-top:8px}.sectiontop{min-height:42px;margin:0}.sectiontop h2{font-size:18px}
 .columns .item,.columns .next .item{padding-block:11px}.columns .badge{width:40px;height:40px}
 .columns .empty{padding:8px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}.columns .empty .txtbtn{margin:0}
 main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}#mobile .navbtn{height:64px;gap:3px}#mobile .plus{width:52px;height:46px;border-radius:16px}#toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 }
-.sample.fit{aspect-ratio:var(--ratio,2)}
 /* Zdjęcia z garaz.png zawsze w prawdziwych proporcjach, niezależnie od ramki */
 .bgpic:not(.own) img.sprite{width:auto!important;aspect-ratio:1;left:50%!important;right:auto!important;transform:translateX(-58%);max-width:none}
 .sample .bgpic:not(.own) img.sprite{transform:translateX(-52%)}.start .pic{height:auto;aspect-ratio:2.2}
 .subcar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:6px}.subcar small{margin:0!important}.subcar .plate{height:24px;border-radius:4px}
 input[type=time]{min-height:50px;appearance:none}
 #notifyInfo{margin-top:10px}
+/* Jedna ramka dla każdego zdjęcia, żeby ekran nie skakał */
+.sample{aspect-ratio:2.35;touch-action:pan-y;user-select:none}.sample.drag{touch-action:none;cursor:grab}.sample.drag:active{cursor:grabbing}.sample .bgpic:not(.own) img.sprite{transform:translateX(-58%)}.sample img{pointer-events:none}
+@media(max-width:860px){.view{aspect-ratio:2.35;margin-top:4px}.view .bgpic,.view .bgpic:not(.own){height:100%!important;top:0}.view:after{background:linear-gradient(180deg,var(--bg) 0,transparent 13%,transparent 78%,var(--bg) 99%)}.dotbar{margin-top:-24px}.dotbar button{height:26px}.metrics{margin-top:2px}
+.alerts{margin-top:8px}.alerts .item{padding-block:10px}.alerts .badge{width:38px;height:38px}}
+.alerts{margin-top:24px}.alerts .which{color:#ffc177}.item .which{margin-top:3px}.calm .view{animation:none}
+.dotbar .warn i{background:#ffbc70}.dotbar .on.warn i{background:var(--accent);box-shadow:0 0 0 2px #ffbc7099}
+.switchrow{margin:-8px 0 14px}.tight{margin:-9px 0 0}.bellbtn{min-height:48px;font-size:15px;padding:0 14px}.bellbtn.on{color:var(--accent);border-color:#65f4d560;background:#14342f}.bellbtn span{overflow-wrap:anywhere;text-align:left}#planBox .field{margin-top:12px}
+.obs.good{display:flex;gap:13px;align-items:center;color:#d9f7ee;background:#14342f}.obs.good .ico{color:var(--accent)}
+.carpick{display:flex;align-items:center;gap:13px;padding:10px 0;cursor:pointer}.carpick+.carpick{border-top:1px solid var(--line)}.carpick .thumb{width:92px;flex:none;border:0}.carpick b,.carpick small{display:block}.carpick small{margin-top:3px}.carpick .plate{height:21px;margin-top:6px;border-radius:4px}
+.carpick input{appearance:none;width:24px;height:24px;min-height:0;padding:0;border-radius:7px;flex:none}.carpick input:checked{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2305281f' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12L10 17 20 6'/%3E%3C/svg%3E") center/17px no-repeat}
+#toast{margin:0;border:0;inset:auto;left:50%;bottom:36px}@media(max-width:860px){.alerts{margin-top:8px}#toast{bottom:calc(80px + env(safe-area-inset-bottom))}}

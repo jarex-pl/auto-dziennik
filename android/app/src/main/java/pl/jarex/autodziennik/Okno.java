@@ -53,6 +53,7 @@ final class Okno {
                     id = m.optString("id");
                     out = m.optString("type").equals("sync") ? sync(c, m) : bridge.handle(m);
                 } catch (Exception ignored) { }
+                if (out == null) return; // odpowiedź przyjdzie później
                 try {
                     JSONObject r = new JSONObject().put("id", id).put("ok", !Boolean.FALSE.equals(out));
                     if (out instanceof JSONObject) r.put("data", out);

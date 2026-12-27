@@ -1,5 +1,13 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.3.0", date: "2026-12-28", changes: [
+    "Dzwonek we wpisie: przypomnienie ustawisz od razu przy wpisie. Data w przyszłości zapisuje się jako plan.",
+    "Przebieg we wpisie jest opcjonalny.",
+    "Aplikacja zawsze zaczyna od pulpitu i pokazuje auto z najbliższym terminem, a pod nim terminy pozostałych aut.",
+    "Stała, niższa ramka zdjęcia. Kadr ustawiasz palcem.",
+    "Po zalogowaniu wybierasz, które auta wczytać.",
+    "Jasny komunikat „Masz najnowszą wersję” oraz instalowanie nowej aplikacji i dodawanie widgetów jednym przyciskiem."
+  ] },
   { version: "1.2.0", date: "2026-12-27", changes: [
     "Wizyty u mechanika i w innych miejscach: data, godzina i miejsce.",
     "Powiadomienia na Androidzie, na przykład dzień i godzinę wcześniej. Na iPhonie przez kalendarz.",

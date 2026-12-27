@@ -9,9 +9,10 @@ const main=$('#main'), dlg=$('#dialog');
 // Most do aplikacji na Androida (APK). W przeglądarce go nie ma.
 const droid=window.AutoDziennikAndroid,droidVersion=Number(/AutoDziennikAndroid\/(\d+)/.exec(navigator.userAgent)?.[1]||0),droidWait=new Map();
 if(droid)droid.onmessage=e=>{const m=JSON.parse(e.data);droidWait.get(m.id)?.(m.data??m.ok);droidWait.delete(m.id)};
+window.droidAnswer=(id,ok)=>{droidWait.get(id)?.(ok);droidWait.delete(id)};
 const toDroid=m=>new Promise(ok=>{const id=Math.random().toString(36).slice(2);droidWait.set(id,ok);droid.postMessage(JSON.stringify({...m,id}))});
 const base64=async b=>(await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(b)})).split(',')[1];
-window.autoBack=()=>{if(dlg.open){dlg.close();return true}if(signed&&cars.length&&page!=='home'){navigate('home');return true}return false};
+window.autoBack=()=>{if($('#dialog2').open){$('#dialog2').close();return true}if(dlg.open){dlg.close();return true}if(signed&&cars.length&&page!=='home'){navigate('home');return true}return false};
 const paths={
  home:'M3 10L12 3 21 10V20Q21 21 20 21H15V14H9V21H4Q3 21 3 20Z',
  book:'M4 5A2 2 0 0 1 6 3H20V21H6A2 2 0 0 1 4 19ZM4 19A2 2 0 0 1 6 17H20M8 8H16M8 12H13',
@@ -62,19 +63,21 @@ let today=day(),year=Number(today.slice(0,4));
 const dt=(s,full=false)=>new Date(s+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:full?'long':'short',year:'numeric'});
 const diff=s=>Math.round((Date.parse(s)-Date.parse(today))/86400000);
 let cars=[],wanted=localGet('auto');
-let leaving=false,trash=[],signed=null,ready=false,pendingCode='',idx=0,page='home',ft='all',q='',period='all',histPeriod='all',draftPic,draftY,toastTimer;
+let leaving=false,trash=[],signed=null,ready=false,pendingCode='',idx=0,page='home',ft='all',q='',period='all',histPeriod='all',draftPic,draftCrop,toastTimer,remAll=false,lastHtml='',askCars=false,allCars=[];
 const car=()=>cars[idx], mileage=()=>Math.max(car().km,...car().entries.map(e=>e.km)),kmOf=c=>Math.max(c.km,...c.entries.map(e=>e.km)),sum=arr=>arr.reduce((v,e)=>v+e.cost,0),selected=p=>car().entries.filter(e=>p==='all'||e.date.startsWith(p));
-const sorted=a=>[...a].sort((a,b)=>b.date.localeCompare(a.date)||b.km-a.km||(b.at||0)-(a.at||0));
-// Ramka własnego zdjęcia dopasowuje się do jego proporcji, żeby auto nie było ucięte.
-const ratios=new Map();
-async function fitPhoto(box,pic){
-if(!box||typeof pic!=='string'||!pic)return;
-if(!ratios.has(pic)){const im=new Image();im.src=pic;try{await im.decode()}catch{return}if(ratios.size>12)ratios.clear();ratios.set(pic,Math.min(2.5,Math.max(1.5,im.naturalWidth/im.naturalHeight)))}
-box.style.setProperty('--ratio',ratios.get(pic))
+const sorted=a=>[...a].sort((a,b)=>b.date.localeCompare(a.date)||(a.km&&b.km?b.km-a.km:0)||(b.at||0)-(a.at||0));
+// Każde zdjęcie jest w tej samej ramce. Kadr (położenie i przybliżenie) dopisujemy na końcu adresu zdjęcia: #kadr=x,y,zoom.
+const CROP={x:50,y:50,z:1};
+function crop(pic,y=50){
+const i=typeof pic==='string'?pic.lastIndexOf('#kadr='):-1;if(i<0)return {src:pic,...CROP,y};
+const [x,yy,z]=pic.slice(i+6).split(',').map(Number),ok=(v,a,b,d)=>v>=a&&v<=b?v:d;return {src:pic.slice(0,i),x:ok(x,0,100,50),y:ok(yy,0,100,50),z:ok(z,1,4,1)}
 }
+const withCrop=(src,k)=>src+'#kadr='+[k.x,k.y].map(v=>Math.round(v*10)/10).join(',')+','+Math.round(k.z*100)/100;
+/** Wycinek zdjęcia widoczny w ramce o danych proporcjach (raport PDF i widgety). */
+function cropRect(w,h,ratio,k){const wide=w/h>=ratio,sw=(wide?h*ratio:w)/k.z,sh=sw/ratio;return [(w-sw)*k.x/100,(h-sh)*k.y/100,sw,sh]}
 function photo(c){
-const custom=typeof c.pic==='string';
-return '<div class="bgpic '+(custom?'own':'')+'">'+(custom?!c.pic?'':'<img alt="" src="'+esc(c.pic)+'" style="--y:'+c.y+'%">':'<img alt="" class="sprite" src="garaz.png" style="--shift:'+[-.12,-100.68,-201.45][c.pic]+'%">')+'</div>';
+const own=typeof c.pic==='string',k=own&&c.pic?crop(c.pic,c.y):null;
+return '<div class="bgpic '+(own?'own':'')+'">'+(own?!k?'':'<img alt="" src="'+esc(k.src)+'" style="object-position:'+k.x+'% '+k.y+'%;transform-origin:'+k.x+'% '+k.y+'%;transform:scale('+k.z+')">':'<img alt="" class="sprite" src="garaz.png" style="--shift:'+[-.12,-100.68,-201.45][c.pic]+'%">')+'</div>';
 }
 const plates={};
 function plate(c){
@@ -89,7 +92,7 @@ const addButton=(action='entry',label='Dodaj wpis')=>btn(action,ic('plus',21)+la
 const tabs=[['home','Pulpit'],['book','Historia'],['cost','Koszty'],['car','Garaż']];
 function header(){
 const items=tabs.map(([id,n])=>btn('page:'+id,ic(id,20)+n,'navbtn '+(page===id?'active':'')));
-$('#head').innerHTML='<div class="headbar">'+btn('page:home','<span class="logo"><i></i><i></i><i></i></span><span>Auto<i>Dziennik</i></span>','brand','AutoDziennik, pulpit')+'<nav class="tabs">'+items.join('')+'</nav><div class="actions">'+btn('account',ic('user',18)+(navigator.onLine?'Konto':'Offline'),'demo'+(updates.ready||droid&&APK_VERSION>droidVersion?' upd':''),'Konto i ustawienia')+btn('page:rem',ic('bell',22),'circle '+(car()?.rem.some(urgent)?'dot':''),'Terminy i przypomnienia')+'</div></div>';
+$('#head').innerHTML='<div class="headbar">'+btn('page:home','<span class="logo"><i></i><i></i><i></i></span><span>Auto<i>Dziennik</i></span>','brand','AutoDziennik, pulpit')+'<nav class="tabs">'+items.join('')+'</nav><div class="actions">'+btn('account',ic('user',18)+(navigator.onLine?'Konto':'Offline'),'demo'+(updates.ready||oldShell()?' upd':''),'Konto i ustawienia')+btn('page:rem',ic('bell',22),'circle '+(cars.some(c=>c.rem.some(e=>urgent(e,c)))?'dot':''),'Terminy i przypomnienia')+'</div></div>';
 items.splice(2,0,btn('entry',ic('plus',29),'plus','Dodaj wpis'));
 $('#mobile').innerHTML=items.join('');
 $$('.navbtn.active').forEach(el=>el.setAttribute('aria-current','page'));
@@ -97,9 +100,14 @@ $$('.navbtn.active').forEach(el=>el.setAttribute('aria-current','page'));
 const sep='<span class="sep">·</span>';
 const isMe=u=>u===store.me()?.uid,personName=(u,c=car())=>c?.people.find(p=>p.uid===u)?.name||'była osoba';
 function record(e){
-return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+dt(e.date)+sep+loc(e.km)+' km'+(e.by&&!isMe(e.by)?sep+esc(personName(e.by)):'')+'</small>'+(e.until?'<small>Ważne do '+dt(e.until,true)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
+return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+dt(e.date)+(e.km?sep+loc(e.km)+' km':'')+(e.by&&!isMe(e.by)?sep+esc(personName(e.by)):'')+'</small>'+(e.until?'<small>Ważne do '+dt(e.until,true)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
 }
-function urgent(e){return (e.date&&diff(e.date)<=14)||(e.km&&e.km-mileage()<=500)}
+function urgent(e,c=car()){return (e.date&&diff(e.date)<=14)||(e.km&&e.km-kmOf(c)<=500)}
+/** Jak pilny jest termin: im mniej, tym pilniejszy (dni, a kilometry przeliczone na dni). */
+const pressure=(e,c)=>Math.min(e.date?diff(e.date)+(e.time?Number(e.time.slice(0,2))/100:0):1e9,e.km?(e.km-kmOf(c))*14/500:1e9);
+const allTerms=()=>cars.flatMap(c=>c.rem.map(e=>({e,c}))).sort((a,b)=>pressure(a.e,a.c)-pressure(b.e,b.c));
+/** Na starcie pokazujemy auto z najpilniejszym terminem, a gdy nic się nie zbliża, ostatnio używane. */
+function startCar(){const u=allTerms().find(t=>urgent(t.e,t.c));if(u){const i=cars.indexOf(u.c);if(i>=0){idx=i;wanted=u.c.id}}}
 const nearKm=(e,km)=>!e.date||(!!e.km&&(e.km-km)/10000<diff(e.date)/365);
 const termText=e=>e.time?dt(e.date,true)+', '+e.time:e.date&&e.km?'Do '+dt(e.date)+' lub '+loc(e.km)+' km':e.date?termWord(e.t)+dt(e.date,true):'Do '+loc(e.km)+' km';
 const termWord=t=>untilTypes.includes(t)?'Ważne do ':'Do ';
@@ -107,15 +115,16 @@ function remLeft(e,km=mileage()){
 const byKm=nearKm(e,km),gap=byKm?e.km-km:diff(e.date);
 return !byKm?(gap===0?'Dzisiaj':gap===1?'Jutro':gap===-1?'Wczoraj':(gap>0?'Za ':'')+loc(Math.abs(gap))+' dni'+(gap<0?' temu':'')):(gap===0?'Teraz':(gap>0?'Za ':'')+loc(Math.abs(gap))+' km'+(gap<0?' po':''))
 }
-function reminder(e){
-const gap=nearKm(e,mileage())?e.km-mileage():diff(e.date),color=gap<0?'#ff8b89':urgent(e)?'#ffc177':'#6de7c6';
-const left=remLeft(e);
-return btn('remind:'+e.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+termText(e)+'</small>'+(e.place?'<small>'+esc(e.place)+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item');
+function reminder(e,c=car(),named=false){
+const km=kmOf(c),gap=nearKm(e,km)?e.km-km:diff(e.date),color=gap<0?'#ff8b89':urgent(e,c)?'#ffc177':'#6de7c6';
+const left=remLeft(e,km);
+return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+(c.plate?' · '+esc(c.plate):'')+'</small>':'')+'<small>'+termText(e)+'</small>'+(e.place?'<small>'+esc(e.place)+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item');
 }
 const reminders=()=>[...car().rem].sort((a,b)=>(Number(!!urgent(b))-Number(!!urgent(a)))||((a.date&&b.date)?(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')):a.date?-1:b.date?1:a.km-b.km));
 // Powiadomienia: ile minut przed terminem. Bez godziny liczymy od 9:00 w dniu terminu.
 const NOTIFY={timed:[[30,'30 minut'],[60,'1 godzina'],[120,'2 godziny'],[1440,'1 dzień'],[2880,'2 dni'],[10080,'7 dni']],day:[[0,'Tego dnia'],[1440,'1 dzień'],[10080,'7 dni'],[20160,'14 dni'],[43200,'30 dni']]};
 const defaultNotify=e=>e.time?[1440,60]:[10080,1440],notifyOf=e=>e.date?(e.notify||defaultNotify(e)):[];
+const notifyText=n=>{const l=n.map(m=>[...NOTIFY.timed,...NOTIFY.day].find(x=>x[0]===m)?.[1]||m+' minut').map(x=>x[0].toLowerCase()+x.slice(1));return n.length===1&&n[0]===0?'tego dnia':(l.length>1?l.slice(0,-1).join(', ')+' i '+l.at(-1):l[0])+' wcześniej'};
 const termAt=e=>new Date(e.date+'T'+(e.time||'09:00')+':00').getTime();
 function empty(s,action,title){return '<div class="empty">'+s+(action?btn(action,ic('plus',17)+title,'txtbtn'):'')+'</div>'}
 function section(title,link,act,body,cls=''){return '<section class="'+cls+'"><div class="sectiontop"><h2>'+title+'</h2>'+btn(act,link,'txtbtn')+'</div><div class="panel">'+body+'</div></section>'}
@@ -127,9 +136,18 @@ const c=car(), yr=String(year),total=sum(selected(yr));
 return '<section class="hero"><div class="view">'+photo(c)+'</div>'+btn('choose','<h1>'+esc(c.name)+'</h1>'+ic('down',25),'switch')+'<div class="model"><span>'+esc(c.engine)+(c.engine?sep:'')+c.year+'</span>'+(c.plate?btn('editcar:'+c.id,plate(c),'platebtn','Numer rejestracyjny '+c.plate+', edytuj'):btn('editcar:'+c.id,ic('plus',15)+'Dodaj nr rejestracyjny','addplate'))+'</div><div class="metrics">'+
 btn('mileage','<span>'+ic('speed',19)+'Przebieg</span><b>'+loc(mileage())+' <em>km</em></b>','metric')+
 btn('annual','<span>'+ic('wallet',18)+'Koszty w '+yr+'</span><b>'+loc(total/100,total%100?2:0)+' <em>zł</em></b>','metric')+'</div>'+addButton()+
-'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',i===idx?'on':'',c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+
+'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section>'+otherAlerts()+'<div class="columns">'+
 section('Ostatnie wpisy','Cała historia','page:book',sorted(c.entries).slice(0,4).map(record).join('')||empty('Brak wpisów','entry','Dodaj pierwszy wpis'))+
-section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(reminder).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next')+'</div>';
+section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(e=>reminder(e)).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next')+'</div>';
+}
+/** Zbliżające się terminy pozostałych aut, żeby żaden nie umknął. */
+function otherAlerts(){
+const l=allTerms().filter(t=>t.c!==car()&&urgent(t.e,t.c));if(!l.length)return '';
+return '<section class="alerts"><div class="sectiontop"><h2>Terminy innych aut</h2>'+btn('remall',l.length>2?'Wszystkie ('+l.length+')':'Wszystkie','txtbtn')+'</div><div class="panel">'+l.slice(0,2).map(t=>reminder(t.e,t.c,true)).join('')+'</div></section>'
+}
+function termsPage(){
+const all=remAll&&cars.length>1,list=all?allTerms().map(t=>reminder(t.e,t.c,true)):reminders().map(e=>reminder(e));
+return heading('Terminy',addButton('remind','Dodaj termin'))+(cars.length>1?'<div class="switchrow">'+chips([['one','To auto'],['all','Wszystkie auta']],all?'all':'one','remset')+'</div>':'')+'<div class="panel">'+(list.join('')||empty('Tu pojawią się wizyty i terminy.'))+'</div>'
 }
 function chips(arr,sel,a){return '<div class="filters">'+arr.map(([k,t])=>btn(a+':'+k,t,'chip '+(sel===k?'sel':''))).join('')+'</div>'}
 const years=()=>[['all','Cały okres'],...Array.from(new Set([String(year),...car().entries.map(e=>e.date.slice(0,4))])).sort().reverse().map(y=>[y,y])];
@@ -137,7 +155,7 @@ function history(){
 return heading('Historia',addButton())+'<div class="stack"><div class="searchrow"><div class="search">'+ic('search',20)+'<input type="search" id="query" placeholder="Szukaj w historii" aria-label="Szukaj w historii" value="'+esc(q)+'"></div>'+btn('report',ic('pdf',20)+'PDF','ghost','Raport PDF')+'</div>'+chips([['all','Wszystkie'],...Object.keys(types).map(t=>[t,types[t][0]])],ft,'filter')+'</div>'+(histPeriod!=='all'?btn('everyyear','Rok '+histPeriod+ic('x',16),'txtbtn'):'')+'<div id="results">'+results()+'</div>';
 }
 function results(){
-const list=sorted(selected(histPeriod).filter(e=>(ft==='all'||e.t===ft)&&[e.title,e.note,types[e.t][0],e.km,loc(e.km)+' km',money(e.cost),e.l?loc(e.l,2)+' l':'',dt(e.date,true)].join(' ').replaceAll('\u00a0',' ').toLowerCase().includes(q.trim().toLowerCase())));
+const list=sorted(selected(histPeriod).filter(e=>(ft==='all'||e.t===ft)&&[e.title,e.note,types[e.t][0],e.km||'',e.km?loc(e.km)+' km':'',money(e.cost),e.l?loc(e.l,2)+' l':'',dt(e.date,true)].join(' ').replaceAll('\u00a0',' ').toLowerCase().includes(q.trim().toLowerCase())));
 return [...new Set(list.map(e=>e.date.slice(0,7)))].map(k=>{
 let m=new Date(k+'-01T12:00:00').toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
 return '<section class="group"><h3>'+m[0].toUpperCase()+m.slice(1)+'</h3><div class="panel">'+list.filter(e=>e.date.startsWith(k)).map(record).join('')+'</div></section>'}).join('')||empty('Brak wpisów dla wybranych kryteriów.');
@@ -151,7 +169,7 @@ return heading('Koszty',addButton())+'<div class="stack">'+chips(years(),period,
 btn('report',ic('pdf',20)+'Raport PDF','ghost w100')+section('Wydatki','Historia','fromcost',sorted(a).filter(e=>e.cost).map(record).join('')||empty('Brak wydatków'))+'</div>'
 }
 function garage(choose=false){
-return '<div class="stack">'+cars.map((c,i)=>'<div class="gcar '+(idx===i?'sel':'')+'">'+btn('pick:'+c.id,'<div class="thumbnail">'+photo(c)+'</div><span class="grow"><b>'+esc(c.name)+'</b><small>'+c.year+sep+loc(Math.max(c.km,...c.entries.map(e=>e.km)))+' km</small>'+(c.plate?plate(c):'')+(c.people.length>1?'<span class="shared">'+ic('users',15)+'Wspólne: '+esc(others(c).join(', '))+'</span>':'')+'</span>','grow')+(choose?(idx===i?ic('check',20):''):'<div class="cardside">'+btn('editcar:'+c.id,ic('edit',20),'circle','Edytuj '+c.name)+btn('share:'+c.id,ic('users',20),'circle','Wspólne auto: '+c.name)+'</div>')+'</div>').join('')+(choose?btn('editcar',ic('plus')+'Dodaj auto','ghost'):btn('join',ic('users',19)+'Mam kod wspólnego auta','ghost')+'<div class="foot">'+(trash.length?btn('trash',ic('trash',18)+'Kosz ('+trash.length+')','mutebtn'):'')+btn('account',ic('user',18)+'Konto i ustawienia','mutebtn')+'</div>')+'</div>'
+return '<div class="stack">'+cars.map((c,i)=>'<div class="gcar '+(idx===i?'sel':'')+'">'+btn('pick:'+c.id,'<div class="thumbnail">'+photo(c)+'</div><span class="grow"><b>'+esc(c.name)+'</b><small>'+c.year+sep+loc(Math.max(c.km,...c.entries.map(e=>e.km)))+' km</small>'+(c.plate?plate(c):'')+(c.people.length>1?'<span class="shared">'+ic('users',15)+'Wspólne: '+esc(others(c).join(', '))+'</span>':'')+'</span>','grow')+(choose?(idx===i?ic('check',20):''):'<div class="cardside">'+btn('editcar:'+c.id,ic('edit',20),'circle','Edytuj '+c.name)+btn('share:'+c.id,ic('users',20),'circle','Wspólne auto: '+c.name)+'</div>')+'</div>').join('')+(choose?btn('editcar',ic('plus')+'Dodaj auto','ghost'):btn('join',ic('users',19)+'Mam kod wspólnego auta','ghost')+'<div class="foot">'+(allCars.length>1?btn('carspick',ic('car',18)+(cars.length<allCars.length?'Ukryte auta ('+(allCars.length-cars.length)+')':'Wybór aut'),'mutebtn'):'')+(trash.length?btn('trash',ic('trash',18)+'Kosz ('+trash.length+')','mutebtn'):'')+btn('account',ic('user',18)+'Konto i ustawienia','mutebtn')+'</div>')+'</div>'
 }
 function emptyGarage(){
 return '<div class="start"><h1>Twój garaż jest pusty</h1><p>Dodaj pierwsze auto albo wczytaj auto, które ktoś Ci udostępnił.</p><div class="stack">'+btn('editcar',ic('plus',21)+'Dodaj auto')+btn('join',ic('users',20)+'Mam kod wspólnego auta','ghost')+(trash.length?btn('trash',ic('trash',18)+'Kosz ('+trash.length+')','mutebtn'):'')+btn('account',ic('user',18)+'Konto i kopia zapasowa','mutebtn')+'</div></div>'
@@ -162,21 +180,23 @@ return '<div class="start"><div class="pic">'+photo({pic:0})+'</div><div class="
 function render(reset=true){
 idx=Math.max(0,Math.min(idx,cars.length-1));
 if(day()!==today){today=day();year=Number(today.slice(0,4))}
-if(leaving||signed===null||signed&&!ready){$('#head').hidden=$('#mobile').hidden=true;main.innerHTML='<div class="splash" role="status"><span class="logo"><i></i><i></i><i></i></span><p>Wczytuję…</p></div>';return}
+if(leaving||signed===null||signed&&!ready){$('#head').hidden=$('#mobile').hidden=true;lastHtml='';main.innerHTML='<div class="splash" role="status"><span class="logo"><i></i><i></i><i></i></span><p>Wczytuję…</p></div>';return}
 $('#head').hidden=$('#mobile').hidden=!signed;
-if(!signed||!cars.length){if(signed)header();main.innerHTML=signed?emptyGarage():startPage();if(reset)window.scrollTo(0,0);return}
+if(!signed||!cars.length){if(signed)header();lastHtml='';main.innerHTML=signed?emptyGarage():startPage();if(reset)window.scrollTo(0,0);return}
 header();
-const other=page==='book'?history():page==='cost'?costs():page==='car'?heading('Garaż',addButton('editcar','Dodaj auto'))+garage():page==='rem'?heading('Terminy',addButton('remind','Dodaj termin'))+'<div class="panel">'+(reminders().map(reminder).join('')||empty('Tu pojawią się przypomnienia.'))+'</div>':'';
-main.innerHTML=page==='home'?dash():'<div class="content">'+other+'</div>';
-if(page==='home')fitPhoto($('.view'),car().pic);
+const other=page==='book'?history():page==='cost'?costs():page==='car'?heading('Garaż',addButton('editcar','Dodaj auto'))+garage():page==='rem'?termsPage():'';
+const html=page==='home'?dash():'<div class="content">'+other+'</div>';
+main.classList.toggle('calm',!reset);
+if(!reset&&html===lastHtml&&main.firstChild)return;
+lastHtml=html;main.innerHTML=html;
 if(reset)window.scrollTo(0,0);
 if($('#query'))$('#query').oninput=e=>{q=e.target.value;$('#results').innerHTML=results()};
 if($('.filters .sel'))$('.filters').scrollLeft=Math.max(0,$('.filters .sel').offsetLeft-$('.filters').offsetLeft-65)
 }
-function navigate(id,annual=false){page=id;ft='all';q='';period=annual?String(year):'all';histPeriod='all';render()}
+function navigate(id,annual=false){page=id;remAll=false;ft='all';q='';period=annual?String(year):'all';histPeriod='all';render()}
 function select(id){const i=cars.findIndex(c=>c.id===id);if(i>=0)idx=i;wanted=id;localSet('auto',id)}
 const byId=id=>cars.find(c=>c.id===id);
-function notify(s){clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').className='show';toastTimer=setTimeout(()=>$('#toast').className='',2650)}
+function notify(s){clearTimeout(toastTimer);const t=$('#toast');t.textContent=s;try{if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch{}t.className='show';toastTimer=setTimeout(()=>{t.className='';setTimeout(()=>{try{if(!t.className)t.hidePopover()}catch{}},250)},2900)}
 function show(title,html,sub='',tab=null){
 dlg.innerHTML='<div class="sheethead row"><div class="grow"><h2 id="dialogTitle">'+title+'</h2>'+(sub?'<div class="subcar"><small>'+esc(sub)+'</small>'+(tab?.plate?plate(tab):'')+'</div>':'')+'</div>'+btn('close',ic('x',22),'circle','Zamknij')+'</div><div class="sheetbody">'+html+'</div>';
 if(!dlg.open)dlg.showModal();dlg.scrollTop=0;$('.sheethead button').focus({preventScroll:true})
@@ -200,7 +220,7 @@ const c=x?.code||'';
 return ({'offline':'Brak połączenia z internetem. Spróbuj ponownie.','auth/network-request-failed':'Brak połączenia z internetem. Spróbuj ponownie.','unavailable':'Brak połączenia z internetem. Spróbuj ponownie.',
 'auth/invalid-credential':'Zły e-mail lub hasło.','auth/wrong-password':'Zły e-mail lub hasło.','auth/user-not-found':'Zły e-mail lub hasło.','auth/invalid-email':'Sprawdź adres e-mail.',
 'auth/email-already-in-use':'To konto już istnieje. Wybierz „Wczytaj moje dane”.','auth/weak-password':'Hasło jest za krótkie. Użyj co najmniej 8 znaków.','auth/too-many-requests':'Za dużo prób. Odczekaj kilka minut.',
-'permission-denied':'Serwer nie przyjął zmiany. Możliwe, że nie masz już dostępu do tego auta.','no-code':'Nie ma takiego kodu albo auto zostało usunięte. Poproś o nowy.','old-code':'Ten kod stracił ważność. Poproś o nowy.','used-code':'Ten kod został już użyty. Poproś o nowy.','own-code':'To Twój własny kod. Podaj go drugiej osobie.'})[c]||'Coś poszło nie tak. Spróbuj ponownie.'+(c?' ('+c+')':'')
+'permission-denied':'Serwer nie przyjął zmiany. Jeśli to wizyta z godziną, wklej w Firebase najnowsze reguły.','no-code':'Nie ma takiego kodu albo auto zostało usunięte. Poproś o nowy.','old-code':'Ten kod stracił ważność. Poproś o nowy.','used-code':'Ten kod został już użyty. Poproś o nowy.','own-code':'To Twój własny kod. Podaj go drugiej osobie.'})[c]||'Coś poszło nie tak. Spróbuj ponownie.'+(c?' ('+c+')':'')
 }
 /** Zmienia auto: robi kopię, wprowadza zmianę i zapisuje różnicę. Lista na ekranie zawsze pochodzi z bazy, więc pokazuje tylko to, co naprawdę zapisano. */
 function change(what,edit,c=car()){
@@ -222,20 +242,21 @@ const readDec=s=>Number(s.replace(',','.'));
 function picks(current){
 return '<div class="pickgrid">'+Object.keys(types).map(t=>btn('type:'+t,'<span style="--c:'+types[t][1]+'">'+ic(t)+'</span>'+types[t][0],'pick '+(t===current?'sel':''))).join('')+'</div><input type="hidden" name="t" value="'+current+'">'
 }
+const manual=r=>!!r.src?.startsWith('w:'); // przypomnienie ustawione dzwonkiem we wpisie
 const isOil=(t,title)=>t==='wrench'&&/olej/i.test(title)&&!/skrzyn|napęd|hydraul|mości|reduktor/i.test(title);
 function addMonths(date,n){const d=new Date(date+'T12:00:00'),k=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(k,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return dateStr(d)}
-const oilTerm=e=>({...(e.next.m?{date:addMonths(e.date,e.next.m)}:{}),...(e.next.km?{km:e.km+e.next.km}:{})});
+const oilTerm=(e,base=0)=>({...(e.next.m?{date:addMonths(e.date,e.next.m)}:{}),...(e.next.km?{km:(e.km||base)+e.next.km}:{})});
 function linkOil(c,e,old){
 const mine=c.rem.find(r=>r.src===e.id);
 if(!e.next){c.rem=c.rem.filter(r=>r!==mine);return}
 if(mine&&old&&old.date===e.date&&old.km===e.km&&old.next?.m===e.next.m&&old.next?.km===e.next.km)return;
 if(c.entries.some(x=>x.id!==e.id&&isOil(x.t,x.title)&&(x.date>e.date||x.date===e.date&&x.km>e.km))){c.rem=c.rem.filter(r=>r!==mine);return}
-const same=c.rem.find(r=>isOil(r.t,r.title));
-c.rem=[...c.rem.filter(r=>r!==mine&&!isOil(r.t,r.title)),{id:mine?.id||same?.id||store.newId(),t:'wrench',title:'Wymiana oleju',...oilTerm(e),src:e.id,...((mine||same)?.notify?{notify:(mine||same).notify}:{})}]
+const same=c.rem.find(r=>!manual(r)&&isOil(r.t,r.title));
+c.rem=[...c.rem.filter(r=>r!==mine&&(manual(r)||!isOil(r.t,r.title))),{id:mine?.id||same?.id||store.newId(),t:'wrench',title:'Wymiana oleju',...oilTerm(e,kmOf(c)),src:e.id,...((mine||same)?.notify?{notify:(mine||same).notify}:{})}]
 }
 function linkTerm(c,e,old){
 if(isOil(e.t,e.title)||old?.next)return linkOil(c,e,old);
-const mine=c.rem.find(r=>r.src===e.id),same=c.rem.find(r=>r.src!==e.id&&r.date&&r.t===e.t&&r.title.toLowerCase()===e.title.toLowerCase());
+const mine=c.rem.find(r=>r.src===e.id),same=c.rem.find(r=>r.src!==e.id&&!manual(r)&&r.date&&r.t===e.t&&r.title.toLowerCase()===e.title.toLowerCase());
 if(!e.until){c.rem=c.rem.filter(r=>r!==mine);return}
 if(same&&same.date>e.until){c.rem=c.rem.filter(r=>r!==mine);return}
 c.rem=[...c.rem.filter(r=>r!==mine&&r!==same),{id:mine?.id||same?.id||store.newId(),t:e.t,title:e.title,date:e.until,src:e.id,...((mine||same)?.notify?{notify:(mine||same).notify}:{})}]
@@ -247,44 +268,78 @@ const d=new Date(date+'T12:00:00');d.setFullYear(d.getFullYear()+1);if(t==='shie
 function entryForm(id,pre=null){
 id||=null;const old=car().entries.find(e=>e.id===id), t=old?.t||pre?.t||'wrench';
 form(old?'Edytuj wpis':'Dodaj wpis',picks(t)+field('Nazwa wpisu','title',old?.title||pre?.title||types[t][2])+
-two(field('<span id="dateLabel">'+(dateLabel[t]||'Data')+'</span>','date',old?.date||today,'type="date" min="1900-01-01" max="'+today+'" required'),field('Przebieg (km)','km',loc(old?.km??mileage()),num))+
+two(field('<span id="dateLabel">'+(dateLabel[t]||'Data')+'</span>','date',old?.date||today,'type="date" min="1900-01-01" max="2200-01-01" required'),field('Przebieg (km)','km',old?.km?loc(old.km):'','inputmode="numeric" data-num="int" maxlength="9" placeholder="Opcjonalnie"'))+'<p class="caption tight" id="kmInfo">Teraz auto ma '+loc(mileage())+' km. Wyższa liczba we wpisie zaktualizuje licznik.</p><div class="obs" id="planBox" hidden><b>To plan na przyszłość</b>Zapiszemy go w Terminach i przypomnimy. Po wizycie jednym dotknięciem zrobisz z niego wpis.'+field('Godzina','planTime','10:00','type="time"')+'</div>'+
 '<div class="two">'+field('Koszt (zł)','cost',old?loc(old.cost/100,2):'',decimal+' placeholder="0,00" required')+'<div id="litres" '+(t==='fuel'?'':'hidden')+'>'+field('Ilość (l)','l',old?.l?String(old.l).replace('.',','):'',decimal+' placeholder="Opcjonalnie"')+'</div><div id="untilBox" '+(untilTypes.includes(t)?'':'hidden')+'>'+field('Ważne do','until',old?.until||'','type="date" min="1900-01-01" max="2200-01-01"')+'</div></div>'+
 '<div class="oilbox" id="oilBox" hidden><label class="check"><input type="checkbox" name="oilOn" '+(!old||old.next?'checked':'')+'>Przypomnij o kolejnej wymianie</label><div id="oilFields">'+two(field('Za ile miesięcy','oilM',old?.next?(old.next.m||''):car().oil?.m??12,'inputmode="numeric" data-num="int" maxlength="3"'),field('Za ile km','oilKm',old?.next?(old.next.km?loc(old.next.km):''):loc(car().oil?.km??10000),'inputmode="numeric" data-num="int" maxlength="7"'))+'<p class="caption" id="oilInfo"></p></div></div>'+
-'<label class="field">Notatka<textarea name="note" placeholder="Warsztat, części lub dodatkowe informacje" maxlength="800">'+esc(old?.note??pre?.note)+'</textarea></label>'+(old&&car().people.length>1?'<p class="caption">Dodane przez: '+esc(isMe(old.by)?'Ciebie':personName(old.by))+'</p>':''),d=>{
+btn('bell',ic('bell',20)+'<span id="bellText">Ustaw przypomnienie</span>','ghost bellbtn')+'<label class="field">Notatka<textarea name="note" placeholder="Warsztat, części lub dodatkowe informacje" maxlength="800">'+esc(old?.note??pre?.note)+'</textarea></label>'+(old&&car().people.length>1?'<p class="caption">Dodane przez: '+esc(isMe(old.by)?'Ciebie':personName(old.by))+'</p>':''),d=>{
 if(!d.title)return error('Uzupełnij nazwę wpisu.');
-const km=+d.km;
+if(d.date>today){
+if(old)return error('Ten wpis już się odbył, więc data nie może być w przyszłości. Zaplanuj nowy termin.');
+const e={id:store.newId(),t:d.t,title:d.title,date:d.date,time:d.planTime||'10:00',...(d.note?{place:d.note.slice(0,80)}:{})},n=bell?.notify??defaultNotify(e);if(JSON.stringify(n)!==JSON.stringify(defaultNotify(e)))e.notify=n;
+change('nowy termin: '+e.title,c=>{c.rem=[...c.rem.filter(k=>k.id!==pre?.term),e]});page='rem';remAll=false;done('Zaplanowano w Terminach',true);if(n.length)askNotify();return
+}
+const km=+d.km||0;
 const rest=car().entries.filter(e=>e.id!==id);
-const below=Math.max(0,...rest.filter(e=>e.date<d.date).map(e=>e.km));
-const above=Math.min(Infinity,...rest.filter(e=>e.date>d.date).map(e=>e.km));
-if(km<below)return error('Wcześniejszy wpis ma już '+loc(below)+' km. Sprawdź datę i przebieg.');
-if(km>above)return error('Późniejszy wpis ma tylko '+loc(above)+' km. Sprawdź datę i przebieg.');
+const below=Math.max(0,...rest.filter(e=>e.km&&e.date<d.date).map(e=>e.km));
+const above=Math.min(Infinity,...rest.filter(e=>e.km&&e.date>d.date).map(e=>e.km));
+if(km&&km<below)return error('Wcześniejszy wpis ma już '+loc(below)+' km. Sprawdź datę i przebieg.');
+if(km&&km>above)return error('Późniejszy wpis ma tylko '+loc(above)+' km. Sprawdź datę i przebieg.');
 const until=untilTypes.includes(d.t)&&d.until||null;
 if(until&&until<d.date)return error('Data „Ważne do” nie może być wcześniejsza niż data wpisu.');
 if(d.t==='fuel'&&d.l&&readDec(d.l)<=0)return error('Liczba litrów powinna być większa od zera.');
 let next=null;
 if(isOil(d.t,d.title)&&d.oilOn){next={m:+d.oilM||0,km:+d.oilKm||0};if(!next.m&&!next.km)return error('Podaj, za ile miesięcy lub kilometrów wymienić olej.')}
 const row={next,by:old?.by||store.me().uid,at:old?.at||Date.now(),id:old?.id||store.newId(),t:d.t,title:d.title,km,date:d.date,cost:Math.round(readDec(d.cost)*100),l:d.t==='fuel'&&d.l?readDec(d.l):null,until,note:d.note};
-change((old?'zmiana wpisu: ':'nowy wpis: ')+row.title,c=>{c.entries=[...rest,row];if(next)c.oil=next;if(pre?.term)c.rem=c.rem.filter(k=>k.id!==pre.term);linkTerm(c,row,old)});
+change((old?'zmiana wpisu: ':'nowy wpis: ')+row.title,c=>{c.entries=[...rest,row];if(next)c.oil=next;if(pre?.term)c.rem=c.rem.filter(k=>k.id!==pre.term);linkTerm(c,row,old);
+if(bellSet){const m=c.rem.find(k=>k.src==='w:'+row.id);c.rem=c.rem.filter(k=>k!==m);if(bell){const e={id:m?.id||store.newId(),t:row.t,title:row.title,date:bell.date,src:'w:'+row.id,...(bell.time?{time:bell.time}:{})};if(JSON.stringify(bell.notify)!==JSON.stringify(defaultNotify(e)))e.notify=bell.notify;c.rem.push(e)}}});
+if(bellSet&&bell?.notify.length)askNotify();
 if(!old){page='book';ft='all';q='';histPeriod='all'}done('Zapisano wpis',!old)
 },old?'Zapisz zmiany':'Zapisz wpis',old?'delete:entries:'+id:'');
-const f=$('dialog form').elements;let auto=!old?.until;
+const f=$('dialog form').elements,linked=old&&car().rem.find(k=>k.src==='w:'+old.id);let auto=!old?.until,bell=linked?{date:linked.date,time:linked.time||'',notify:notifyOf(linked)}:null,bellSet=false;
+const plan=()=>{
+const p=!old&&f.date.value>today;$('#planBox').hidden=!p;$('#kmInfo').hidden=p;f.cost.required=!p;f.km.disabled=p;$('dialog form [type=submit]').textContent=p?'Zaplanuj':old?'Zapisz zmiany':'Zapisz wpis';
+const e=p?{date:f.date.value,time:f.planTime.value,notify:bell?.notify??defaultNotify({time:1})}:bell;
+$('#bellText').textContent=e?(p?'Powiadomienie: ':termText({t:'other',...e}).replace(/^Do /,'')+' · ')+(e.notify.length?notifyText(e.notify):'bez powiadomienia'):'Ustaw przypomnienie';$('.bellbtn').classList.toggle('on',!!e)
+};
+$('.bellbtn').onclick=()=>{
+const p=!old&&f.date.value>today;
+bellSheet(p?{date:f.date.value,time:f.planTime.value||'10:00',notify:bell?.notify??defaultNotify({time:1})}:bell,!!bell&&!p,b=>{bell=b;bellSet=true;if(p&&b){f.date.value=b.date;f.planTime.value=b.time||'10:00'}plan()})
+};
+$('dialog form').addEventListener('input',plan);plan();
 f.until.oninput=()=>{auto=!f.until.value};
 f.date.addEventListener('input',()=>{if(auto)f.until.value=validUntil(f.date.value,f.t.value)});
 const oil=()=>{
-const on=isOil(f.t.value,f.title.value);$('#oilBox').hidden=!on;if(!on)return;
+const on=isOil(f.t.value,f.title.value)&&!(f.date.value>today);$('#oilBox').hidden=!on;if(!on)return;
 $('#oilFields').hidden=!f.oilOn.checked;
-const n=i=>+f[i].value.replace(/\s/g,''),e={date:f.date.value||today,km:n('km'),next:{m:n('oilM'),km:n('oilKm')}};
+const n=i=>+f[i].value.replace(/\s/g,''),e={date:f.date.value||today,km:n('km')||mileage(),next:{m:n('oilM'),km:n('oilKm')}};
 $('#oilInfo').textContent=e.next.m||e.next.km?'Następna wymiana: '+termText({t:'wrench',...oilTerm(e)}).toLowerCase()+(e.next.m&&e.next.km?', co nastąpi pierwsze.':'.'):''
 };
 $('dialog form').addEventListener('input',oil);oil();f.oilOn.sync=oil;
 f.until.fill=()=>{if(auto)f.until.value=validUntil(f.date.value,f.t.value)}
+}
+/** Drugie okno nad formularzem wpisu: kiedy i jak przypomnieć. */
+function bellSheet(now,canRemove,onSet){
+const d2=$('#dialog2'),picked=new Set(now?.notify??defaultNotify({})),st={date:now?.date||day(7),time:now?.time||''};let touched=!!now;
+d2.innerHTML='<div class="sheethead row"><h2 id="dialog2Title">Kiedy przypomnieć?</h2><button type="button" class="circle" aria-label="Zamknij" data-x>'+ic('x',22)+'</button></div><div class="sheetbody"><form class="stack"><div class="wrap">'+[['Jutro',day(1)],['Za tydzień',day(7)],['Za miesiąc',addMonths(today,1)],['Za pół roku',addMonths(today,6)],['Za rok',addMonths(today,12)]].map(([n,v])=>'<button type="button" class="chip" data-d="'+v+'">'+n+'</button>').join('')+'</div>'+two('<label class="field">Data<input type="date" name="date" required min="'+today+'" max="2200-01-01" value="'+st.date+'"></label>','<label class="field">Godzina<input type="time" name="time" value="'+st.time+'"></label>')+'<div><div class="legend">Powiadom wcześniej</div><div class="wrap" data-n></div><p class="caption" style="margin-top:10px">'+(droidVersion>1?'Bez godziny powiadomienie przyjdzie o 9:00.':droid?'Powiadomienia zadziałają po zainstalowaniu nowej aplikacji (Konto).':'Na telefonie powiadomienia wysyła aplikacja na Androida.')+'</p></div><div class="savebar">'+(canRemove?'<button type="button" class="ghost danger" aria-label="Usuń przypomnienie" data-r>'+ic('trash',21)+'</button>':'')+'<button type="submit" class="btn">Ustaw</button></div></form></div>';
+const f=d2.querySelector('form').elements,close=()=>d2.close();
+const draw=()=>{
+const list=f.time.value?NOTIFY.timed:NOTIFY.day;if(!touched){picked.clear();defaultNotify({time:f.time.value}).forEach(m=>picked.add(m))}else for(const m of [...picked])if(!list.some(x=>x[0]===m))picked.delete(m);
+d2.querySelector('[data-n]').innerHTML=list.map(([m,n])=>'<button type="button" class="chip '+(picked.has(m)?'sel':'')+'" aria-pressed="'+picked.has(m)+'" data-m="'+m+'">'+n+'</button>').join('');
+d2.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{touched=true;const m=+b.dataset.m;picked.has(m)?picked.delete(m):picked.add(m);b.classList.toggle('sel',picked.has(m));b.setAttribute('aria-pressed',picked.has(m))});
+d2.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('sel',b.dataset.d===f.date.value))
+};
+d2.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{f.date.value=b.dataset.d;draw()});f.date.oninput=f.time.oninput=draw;draw();
+d2.querySelector('[data-x]').onclick=close;if(canRemove)d2.querySelector('[data-r]').onclick=()=>{onSet(null);close()};
+d2.querySelector('form').onsubmit=e=>{e.preventDefault();onSet({date:f.date.value,time:f.time.value,notify:[...picked].sort((a,b)=>b-a)});close()};
+d2.onclick=e=>{if(e.target!==d2)return;const q=d2.getBoundingClientRect();if(e.clientY<q.top||e.clientX<q.left||e.clientX>q.right||e.clientY>q.bottom)close()};
+d2.showModal()
 }
 function remindForm(id){
 const r=car().rem.find(x=>x.id===id);
 // nazwa, kategoria, według czego, czy to umówiona wizyta
 const kinds=[['Wizyta u mechanika','wrench','date',1],['Ubezpieczenie OC','shield','date'],['Ubezpieczenie AC','shield','date'],['Assistance','shield','date'],['Badanie techniczne','calendar','date'],['Wymiana oleju','wrench','both'],['Wymiana rozrządu','wrench','km'],['Przegląd serwisowy','wrench','km'],['Serwis klimatyzacji','wrench','date'],['Wymiana opon','tire','date',1],['Myjnia lub detailing','wash','date',1],['Winieta','parking','date'],['Gwarancja','shield','date'],['Inna wizyta','other','date',1],['Inne','other','date']];
 const start=r?(()=>{const a=kinds.findIndex(k=>k[0]===r.title&&!!r.time===!!k[3]),b=kinds.findIndex(k=>k[1]===r.t&&!!k[3]===!!r.time);return a>=0?a:b>=0?b:kinds.length-(r.time?2:1)})():0;
-let picked=new Set(r?notifyOf(r):[]),touched=!!r?.notify;
+let picked=new Set(r?notifyOf(r):[]),touched=!!r?.notify,dateSet=false;
 form(r?'Edytuj termin':'Dodaj termin','<label class="field">Rodzaj<span class="sel"><select name="kind">'+kinds.map((k,i)=>'<option value="'+i+'" '+(start===i?'selected':'')+'>'+k[0]+'</option>').join('')+'</select>'+ic('down',18)+'</span></label>'+field('Nazwa','title',r?.title||kinds[0][0])+
 '<div id="basisBox"><label class="field">Przypomnij według<span class="sel"><select name="basis"><option value="date">Daty</option><option value="km" '+(r?.km&&!r.date?'selected':'')+'>Przebiegu</option><option value="both" '+(r?.km&&r.date?'selected':'')+'>Daty lub przebiegu (co pierwsze)</option></select>'+ic('down',18)+'</span></label></div><div id="limit" class="stack"></div><div id="notifyBox"><div class="legend">Powiadom wcześniej</div><div class="wrap" id="notifyChips"></div><p class="caption" id="notifyInfo"></p></div>'+
 (r?btn('termdone:'+r.id,ic('check',19)+'Zrobione, dodaj wpis','ghost'):'')+(r?.date&&!droid?btn('ics:'+r.id,ic('calendar',19)+'Dodaj do kalendarza telefonu','ghost'):''),d=>{
@@ -293,18 +348,18 @@ const visit=!!kinds[+d.kind][3],basis=visit?'date':d.basis,row={id:r?.id||store.
 if(basis!=='date'&&!row.km)return error('Podaj przebieg większy od zera.');
 if(row.date){const n=[...picked].sort((a,b)=>b-a);if(JSON.stringify(n)!==JSON.stringify(defaultNotify(row)))row.notify=n}
 change((r?'zmiana terminu: ':'nowy termin: ')+row.title,c=>{
-const from=r?.src&&c.entries.find(e=>e.id===r.src);if(from?.next)row.src=r.src;else if(from&&row.date){from.until=row.date;row.src=r.src}else if(from)from.until=null;
+const from=r?.src&&c.entries.find(e=>e.id===r.src);if(from?.next||r&&manual(r))row.src=r.src;else if(from&&row.date){from.until=row.date;row.src=r.src}else if(from)from.until=null;
 c.rem=[...c.rem.filter(x=>x.id!==row.id),row]});done('Zapisano termin');
 if(row.date&&picked.size)askNotify()
 },'Zapisz termin',r?'delete:rem:'+id:'');
 const f=$('dialog form').elements;
 function limit(){
 const k=kinds[+f.kind.value],visit=!!k[3],b=visit?'date':f.basis.value,old=n=>f[n]?.value;
-const date=old('date')||r?.date||(b==='both'?addMonths(today,12):day(visit?1:30));
+const date=(dateSet&&old('date'))||r?.date||(b==='both'?addMonths(today,12):day(visit?1:30));
 const a=field(visit?'Data':termWord(k[1]).trim(),'date',date,'type="date" min="1900-01-01" max="2200-01-01" required'),km=field('Do przebiegu (km)','km',loc(r?.km||mileage()+10000),num);
 $('#basisBox').hidden=visit;
 $('#limit').innerHTML=visit?two(a,field('Godzina','time',old('time')||r?.time||'10:00','type="time" required'))+field('Miejsce','place',old('place')||r?.place||'','maxlength="80" placeholder="Opcjonalnie, np. warsztat i adres"'):b==='date'?a:b==='km'?km:two(a,km);
-$('#notifyBox').hidden=b==='km';if(b==='km')return;
+if(f.date)f.date.oninput=()=>{dateSet=true};$('#notifyBox').hidden=b==='km';if(b==='km')return;
 const list=visit?NOTIFY.timed:NOTIFY.day;if(!touched)picked=new Set(r&&!!r.time===visit?notifyOf(r):defaultNotify({time:visit}));else picked=new Set([...picked].filter(m=>list.some(x=>x[0]===m)));
 $('#notifyChips').innerHTML=list.map(([m,n])=>'<button type="button" class="chip '+(picked.has(m)?'sel':'')+'" aria-pressed="'+picked.has(m)+'" data-m="'+m+'">'+n+'</button>').join('');
 $$('#notifyChips button').forEach(x=>x.onclick=()=>{const m=+x.dataset.m;touched=true;picked.has(m)?picked.delete(m):picked.add(m);x.classList.toggle('sel',picked.has(m));x.setAttribute('aria-pressed',picked.has(m));info()});info()
@@ -319,24 +374,24 @@ const from=new Date(termAt(e)),to=new Date(termAt(e)+36e5);
 return new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AutoDziennik//PL','BEGIN:VEVENT','UID:'+e.id+'@autodziennik','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART:'+t(from),'DTEND:'+t(to),'SUMMARY:'+safe(e.title+' – '+c.name),...(e.place?['LOCATION:'+safe(e.place)]:[]),...(c.plate?['DESCRIPTION:'+safe('Nr rejestracyjny: '+c.plate)]:[]),...notifyOf(e).flatMap(m=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+safe(e.title),'TRIGGER:-PT'+m+'M','END:VALARM']),'END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n'],{type:'text/calendar'})
 }
 function mileageForm(){
-form('Stan licznika',field('Aktualny przebieg (km)','km',loc(mileage()),num)+'<p class="caption">Przebieg z najnowszych wpisów aktualizuje się automatycznie. Tutaj możesz dopisać kilometry przejechane od tego czasu.</p>',d=>{
+form('Stan licznika',field('Aktualny przebieg (km)','km',loc(mileage()),num)+'<p class="caption">Licznik rośnie sam, gdy we wpisie podasz wyższy przebieg. Tutaj możesz go zmienić w każdej chwili, bez dodawania wpisu.</p>',d=>{
 const min=Math.max(0,...car().entries.map(e=>e.km));if(+d.km<min)return error('W historii jest już wpis z przebiegiem '+loc(min)+' km.');change('przebieg: '+loc(+d.km)+' km',c=>{c.km=+d.km});done('Zaktualizowano przebieg')
 })
 }
 function editCar(id,onlyPhoto=false){
-const c=byId(id);draftPic=c?.pic??0;draftY=c?.y??50;
+const c=byId(id),first=typeof c?.pic==='string'&&c.pic?crop(c.pic,c.y):null;draftPic=first?first.src:c?.pic??0;draftCrop=first?{x:first.x,y:first.y,z:first.z}:{...CROP};
 form(onlyPhoto?'Tło samochodu':c?'Edytuj auto':'Dodaj auto',(onlyPhoto?'':field('Marka i model','name',c?.name,'required maxlength="34" placeholder="np. Toyota Corolla"')+
 two(field('Rocznik','year',c?.year||year,'type="number" inputmode="numeric" min="1886" max="'+(year+1)+'" required'),field('Silnik','engine',c?.engine,'maxlength="26" placeholder="np. 1.5 Hybrid"'))+
 two(field('Przebieg (km)','km',c?loc(Math.max(c.km,...c.entries.map(e=>e.km))):'0',num),field('Nr rejestracyjny','plate',c?.plate,'class="upper" maxlength="10" pattern="[A-Za-z0-9 ]*" title="Tylko litery, cyfry i odstęp" autocapitalize="characters" placeholder="np. QA 12345"')))+
-'<div class="sample"></div><div class="thumbs">'+names.map((n,j)=>btn('sample:'+j,photo({pic:j}),'thumb',n)).join('')+'</div><div id="crop" hidden><label class="field">Położenie kadru<input type="range" min="0" max="100" value="'+draftY+'" aria-label="Położenie kadru"></label></div>'+
+'<div class="sample"></div><div class="thumbs">'+names.map((n,j)=>btn('sample:'+j,photo({pic:j}),'thumb',n)).join('')+'</div><div id="crop" hidden><p class="caption">Przesuń zdjęcie palcem, żeby auto było na środku. Tak samo będzie wyglądać na pulpicie.</p><label class="field">Przybliżenie<input type="range" min="1" max="3" step="0.01" value="'+draftCrop.z+'"></label></div>'+
 btn('upload',ic('photo')+'Wybierz zdjęcie z telefonu','ghost')+'<input id="upload" type="file" accept="image/jpeg,image/png,image/webp" hidden><p class="caption">Zdjęcie zostanie pomniejszone. Zobaczą je tylko osoby, które mają dostęp do tego auta.</p>',d=>{
 if(!onlyPhoto&&!d.name)return error('Podaj markę i model auta.');
 if(c&&!byId(c.id))return error('To auto nie jest już dostępne.');
 if(c&&!onlyPhoto&&+d.km<Math.max(0,...c.entries.map(e=>e.km)))return error('Przebieg nie może być niższy niż w historii auta.');
-const own=typeof draftPic==='string',entry={pic:own?'own':draftPic,y:draftY};
+const own=typeof draftPic==='string',full=own&&draftPic?withCrop(draftPic,draftCrop):draftPic,entry={pic:own?'own':draftPic,y:50},same=first&&own&&first.src===draftPic&&['x','y','z'].every(k=>first[k]===draftCrop[k]);
 if(!onlyPhoto)Object.assign(entry,{name:d.name,year:+d.year,engine:d.engine,km:+d.km,plate:d.plate.toUpperCase().replace(/\s+/g,' ')});
-const nid=store.saveCar(c?.id,entry,own&&draftPic&&draftPic!==c?.pic?draftPic:undefined);
-if(!c){wanted=nid;localSet('auto',nid);page='home'}
+const nid=store.saveCar(c?.id,entry,own&&draftPic&&!same?full:undefined);
+if(!c){wanted=nid;wantedNew=true;localSet('auto',nid);page='home'}
 done(onlyPhoto?'Zmieniono tło':c?'Zapisano zmiany':'Dodano auto',!c)
 },onlyPhoto?'Ustaw tło':c?'Zapisz zmiany':'Dodaj auto',c&&!onlyPhoto?'delcar:'+c.id:'',onlyPhoto?c.name:'');
 const input=$('#upload');
@@ -344,9 +399,21 @@ input.onchange=async()=>{
 const f=input.files[0];if(!f)return;
 if(!['image/jpeg','image/webp','image/png'].includes(f.type)||f.size>40*1024*1024)return error('Wybierz zdjęcie JPG, PNG lub WebP do 40 MB.');
 const b=$('dialog form [type=submit]');b.disabled=true;
-try{const pic=await shrink(f);if(input!==$('#upload'))return;draftPic=pic;draftY=50;$('#crop input').value=50;sample()}catch{if(input===$('#upload'))error('Nie udało się odczytać pliku. Spróbuj innego zdjęcia.')}finally{b.disabled=false}
+try{const pic=await shrink(f);if(input!==$('#upload'))return;draftPic=pic;draftCrop={...CROP};$('#crop input').value=1;sample()}catch{if(input===$('#upload'))error('Nie udało się odczytać pliku. Spróbuj innego zdjęcia.')}finally{b.disabled=false}
 };
-$('#crop input').oninput=e=>{draftY=+e.target.value;sample()};sample();
+$('#crop input').oninput=e=>{draftCrop.z=+e.target.value;sample()};dragPhoto($('.sample'));sample();
+}
+/** Kadrowanie palcem lub myszą, dwoma palcami przybliżanie. */
+function dragPhoto(box){
+const at=new Map();let gap=0;
+const spread=()=>{const [a,b]=[...at.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+box.onpointerdown=e=>{if(typeof draftPic!=='string')return;box.setPointerCapture(e.pointerId);at.set(e.pointerId,{x:e.clientX,y:e.clientY});if(at.size===2)gap=spread()};
+box.onpointermove=e=>{
+const o=at.get(e.pointerId),im=box.querySelector('img');if(!o||!im?.naturalWidth)return;const dx=e.clientX-o.x,dy=e.clientY-o.y;at.set(e.pointerId,{x:e.clientX,y:e.clientY});
+if(at.size===2){const g=spread();draftCrop.z=Math.min(3,Math.max(1,draftCrop.z*g/(gap||g)));gap=g;$('#crop input').value=draftCrop.z}
+else{const W=box.clientWidth,H=box.clientHeight,k=Math.max(W/im.naturalWidth,H/im.naturalHeight)*draftCrop.z,ox=im.naturalWidth*k-W,oy=im.naturalHeight*k-H,fit=v=>Math.min(100,Math.max(0,v));if(ox>1)draftCrop.x=fit(draftCrop.x-dx/ox*100);if(oy>1)draftCrop.y=fit(draftCrop.y-dy/oy*100)}
+sample()};
+box.onpointerup=box.onpointercancel=e=>at.delete(e.pointerId)
 }
 /** Pomniejsza zdjęcie do bezpiecznego rozmiaru; przy okazji znikają z niego dane o miejscu wykonania. */
 async function shrink(file){
@@ -362,7 +429,7 @@ throw Error('size')
 }finally{URL.revokeObjectURL(url)}
 }
 function sample(){
-$('.sample').innerHTML=photo({pic:draftPic,y:draftY});$('.sample').classList.toggle('fit',typeof draftPic==='string');fitPhoto($('.sample'),draftPic);$$('.thumb').forEach((el,i)=>el.classList.toggle('on',i===draftPic));$('#crop').hidden=typeof draftPic!=='string';$('#error').textContent=''
+const own=typeof draftPic==='string';$('.sample').innerHTML=photo({pic:own&&draftPic?withCrop(draftPic,draftCrop):draftPic,y:50});$('.sample').classList.toggle('drag',own);$$('.thumb').forEach((el,i)=>el.classList.toggle('on',i===draftPic));$('#crop').hidden=typeof draftPic!=='string';$('#error').textContent=''
 }
 let pdfLibs;
 const loadingScripts={},script=src=>loadingScripts[src]??=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.append(e)});
@@ -387,7 +454,7 @@ if(!sections.sum&&!sections.hist&&!sections.rem)return error('Zaznacz podsumowan
 b.textContent='Tworzę raport…';
 try{
 await loadPdf();
-const blob=await makeReport({cars:o.data.map(x=>({...x,car:{...x.car,rem:[...x.car.rem].sort((a,b)=>a.date&&b.date?a.date.localeCompare(b.date):a.date?-1:b.date?1:a.km-b.km)}})),types,period:o.label,sections,loc,money,dt,today,mileageOf:kmOf,remText:(r,c)=>[termText(r),remLeft(r,kmOf(c))]});
+const blob=await makeReport({cars:o.data.map(x=>({...x,car:{...x.car,rem:[...x.car.rem].sort((a,b)=>a.date&&b.date?a.date.localeCompare(b.date):a.date?-1:b.date?1:a.km-b.km)}})),types,crop,cropRect,period:o.label,sections,loc,money,dt,today,mileageOf:kmOf,remText:(r,c)=>[termText(r),remLeft(r,kmOf(c))]});
 const name=('AutoDziennik '+(d.which==='all'?'wszystkie auta':byId(d.which).name)+' '+o.file).replaceAll('ł','l').replaceAll('Ł','L').normalize('NFD').replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,'-')+'.pdf';
 if(b.isConnected)deliver(blob,name,'Raport PDF jest gotowy')
 }catch{if(b.isConnected)error('Raport nie powstał. Spróbuj ponownie.')}
@@ -426,11 +493,11 @@ show('Powiadomienia','<div class="stack"><div class="obs"><b>'+(on?'Powiadomieni
 const thumbs=new Map();
 /** Małe zdjęcie auta do widgetu. */
 async function thumb(c){
-const own=typeof c.pic==='string',key=(own?c.pic:'g'+c.pic)+'|'+c.y;if(thumbs.has(key))return thumbs.get(key);
+const own=typeof c.pic==='string',k=own?crop(c.pic,c.y):null,key=(own?c.pic:'g'+c.pic)+'|'+c.y;if(thumbs.has(key))return thumbs.get(key);
 try{
-const im=new Image();im.src=own?c.pic:'garaz.png';await im.decode();
+const im=new Image();im.src=own?k.src:'garaz.png';await im.decode();
 const cv=document.createElement('canvas');cv.width=720;cv.height=340;const ratio=cv.width/cv.height,w=im.naturalWidth,h=im.naturalHeight;let sx,sy,sw,sh;
-if(own){sw=Math.min(w,h*ratio);sh=sw/ratio;sx=(w-sw)/2;sy=(h-sh)*c.y/100}else{sh=h/3-4;sw=sh*ratio;sx=Math.min(w-sw,w*.59-sw/2);sy=c.pic*h/3+2}
+if(own)[sx,sy,sw,sh]=cropRect(w,h,ratio,k);else{sh=h/3-4;sw=sh*ratio;sx=Math.min(w-sw,w*.59-sw/2);sy=c.pic*h/3+2}
 cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);const out=cv.toDataURL('image/jpeg',.8).split(',')[1];if(thumbs.size>12)thumbs.clear();thumbs.set(key,out);return out
 }catch{return ''}
 }
@@ -444,7 +511,7 @@ for(const c of signed?cars:[]){
 const km=kmOf(c),ys=c.entries.filter(e=>e.date.startsWith(yr)),total=sum(ys),terms=[...c.rem].sort((a,b)=>a.date&&b.date?(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')):a.date?-1:b.date?1:a.km-b.km);
 out.push({id:c.id,name:c.name,plate:c.plate,km:loc(km)+' km',year:yr,cost:money(total),img:await thumb(c),
 terms:terms.slice(0,40).map(e=>({id:e.id,t:e.t,title:e.title,sub:termText(e)+(e.place?' · '+e.place:''),date:e.date||'',near:nearKm(e,km)?'km':'date',kmLeft:e.km?e.km-km:0,kmText:e.km?remLeft({km:e.km},km):''})),
-entries:sorted(c.entries).slice(0,40).map(e=>({id:e.id,t:e.t,title:e.title,sub:dt(e.date)+' · '+loc(e.km)+' km'+(isMe(e.by)?'':' · '+personName(e.by,c)),val:money(e.cost)})),
+entries:sorted(c.entries).slice(0,40).map(e=>({id:e.id,t:e.t,title:e.title,sub:dt(e.date)+(e.km?' · '+loc(e.km)+' km':'')+(isMe(e.by)?'':' · '+personName(e.by,c)),val:money(e.cost)})),
 costs:Object.keys(types).map(t=>[t,sum(ys.filter(e=>e.t===t))]).filter(v=>v[1]).sort((a,b)=>b[1]-a[1]).map(([t,v])=>({t,title:types[t][0],val:money(v),part:Math.round(v*1000/total)})),
 alerts:c.rem.filter(e=>e.date).flatMap(e=>notifyOf(e).map(m=>({at:termAt(e)-m*60000,term:e.id,title:(m===0?'Dzisiaj':m<1440?(m<60?'Za '+m+' minut':m===60?'Za godzinę':'Za '+m/60+' godziny'):m===1440?'Jutro':'Za '+m/1440+' dni')+': '+e.title,text:c.name+(c.plate?' ('+c.plate+')':'')+' · '+termText(e)+(e.place?' · '+e.place:'')}))).filter(a=>a.at>now-6e4)})
 }
@@ -453,8 +520,10 @@ if(data===lastSync)return;lastSync=data;toDroid({type:'sync',data})
 },1200)
 }
 /** Otwiera miejsce wskazane przez widget lub powiadomienie. */
-let route=null;
-window.autoOpen=r=>{route=r;openRoute()};
+let route=null,wantedNew=false;
+let routedAt=0,leftAt=0,started=false;
+window.autoOpen=r=>{route=r;routedAt=Date.now();openRoute()};
+function goHome(){if(dlg.open&&!$('#dialog form'))dlg.close();if(dlg.open)return;startCar();navigate('home')}
 function openRoute(){
 if(!route||!signed||!ready||!cars.length)return;const r=route;route=null;if(dlg.open)dlg.close();if(r.car&&byId(r.car))select(r.car);
 if(r.go==='add'){navigate('home');entryForm()}
@@ -469,10 +538,30 @@ const row=(a,icon,title,sub='',color='#69f1cf')=>btn(a,badge(icon,color)+'<span 
 function accountSheet(){
 const u=store.me();if(!u)return;
 show('Konto i ustawienia','<div class="stack">'+btn('rename','<span class="avatar">'+esc(u.name[0].toUpperCase())+'</span><span class="grow"><b>'+esc(u.name)+'</b><small>'+esc(u.email)+'</small></span>'+ic('edit',18),'person w100')+(navigator.onLine?'':'<div class="obs"><b>Brak internetu</b>Możesz normalnie dodawać wpisy. Wyślą się same po powrocie połączenia.</div>')+
-(droid&&APK_VERSION>droidVersion?'<div class="obs"><b>Jest nowa instalka</b>Dodaje powiadomienia i widgety. Zainstaluj ją na obecnej aplikacji, dane zostaną.</div><a class="btn" style="text-decoration:none" href="'+APK_URL+'">Pobierz instalkę</a>':'')+(updates.ready?'<div class="obs"><b>Nowa wersja jest gotowa</b>Aktualizacja nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz'):'')+'<div class="panel">'+
-(droidVersion>1?row('notify','bell','Powiadomienia','Wizyty i zbliżające się terminy')+row('widgets','home','Widgety na ekranie','Jak je dodać'):'')+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Masz wersję '+VERSION)+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
+(oldShell()?shellNotice():'')+(updates.ready?'<div class="obs"><b>Nowa wersja jest gotowa</b>Aktualizacja nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz'):'')+'<div class="panel">'+
+(droidVersion>1?row('notify','bell','Powiadomienia','Wizyty i zbliżające się terminy')+row('widgets','home','Widgety na ekranie','Jak je dodać'):'')+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Wersja '+VERSION+(droid?' · instalka '+(droidVersion||1):''))+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
 row('logoutask','exit','Wyloguj','','#ffc177')+row('delaccount','trash','Usuń konto','','#ff8b89')+'</div></div>')
 }
+const oldShell=()=>!!droid&&APK_VERSION>droidVersion;
+async function checkUpdate(){
+show('Aktualizacje','<div class="empty">Sprawdzam…</div>');const mark=$('.sheetbody'),v=await updates.check();if(!mark.isConnected)return;
+const now='<p class="caption">Aplikacja: wersja '+VERSION+(droid?'<br>Instalka na tym telefonie: '+(droidVersion||1)+(oldShell()?', najnowsza: '+APK_VERSION:''):'')+'</p>';
+if(v==='offline')return show('Aktualizacje','<div class="stack"><div class="obs"><b>Brak internetu</b>Połącz się z siecią i sprawdź ponownie.</div>'+now+btn('account','Wróć','ghost')+'</div>');
+if(updates.ready)return show('Aktualizacje','<div class="stack"><div class="obs"><b>Jest nowa wersja</b>Aktualizacja trwa chwilę i nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz')+now+'</div>');
+if(v==='pending')return show('Aktualizacje','<div class="stack"><div class="obs"><b>Pobieram nową wersję</b>Za chwilę będzie gotowa.</div>'+btn('checkupdate','Sprawdź ponownie')+'</div>');
+if(oldShell())return show('Aktualizacje','<div class="stack">'+shellNotice()+now+'</div>');
+show('Aktualizacje','<div class="stack"><div class="obs good">'+ic('check',26)+'<div><b>Masz najnowszą wersję</b>Nie ma nic do zaktualizowania.</div></div>'+now+btn('account','Gotowe','ghost')+'</div>')
+}
+function shellNotice(){
+return '<div class="obs"><b>Zainstaluj nową aplikację na telefonie</b>Dodaje widgety i powiadomienia. Nie odinstalowuj obecnej: konto i dane zostaną.</div>'+(droidVersion>2?btn('installapk',ic('down',20)+'Pobierz i zainstaluj'):'<a class="btn aslink" href="'+APK_URL+'">'+ic('down',20)+'Pobierz '+APK_URL.split('/').pop()+'</a><p class="caption">Otwórz plik o dokładnie tej nazwie. Starsze pliki AutoDziennik.apk w folderze Pobrane możesz usunąć.</p>')
+}
+function installApk(){show('Nowa aplikacja','<div class="empty">Pobieram…</div>');toDroid({type:'install',data:APK_URL.split('/').pop()}).then(ok=>{if(!ok)show('Nowa aplikacja','<div class="stack"><p class="note">Nie udało się pobrać pliku. Sprawdź internet albo pobierz go w przeglądarce.</p><a class="btn aslink" href="'+APK_URL+'">Pobierz w przeglądarce</a></div>');else dlg.close()})}
+/** Które auta z konta pokazywać na tym telefonie. */
+function carsSheet(after=false){
+const h=hidden();show(after?'Które auta wczytać?':'Auta na tym telefonie','<div class="stack"><p class="caption">Zaznacz auta, które chcesz mieć na tym telefonie. Pozostałe zostaną bezpiecznie na serwerze i możesz je dodać później w Garażu.</p><div>'+allCars.map(c=>'<label class="carpick"><input type="checkbox" data-car="'+c.id+'" '+(h.has(c.id)?'':'checked')+'><span class="thumb">'+photo(c)+'</span><span class="grow"><b>'+esc(c.name)+'</b><small>'+c.year+sep+loc(kmOf(c))+' km</small>'+(c.plate?plate(c):'')+'</span></label>').join('')+'</div><div class="error" id="error" role="alert"></div>'+btn('carsok',after?'Wczytaj zaznaczone':'Zapisz')+'</div>')
+}
+const hidden=()=>{try{return new Set(JSON.parse(localGet('ukryte')||'[]'))}catch{return new Set()}};
+function applyCars(){const h=hidden(),v=allCars.filter(c=>!h.has(c.id)),cur=car()?.id;cars=v.length?v:allCars;const i=cars.findIndex(c=>c.id===(wanted||cur));idx=i>=0?i:Math.max(0,Math.min(idx,cars.length-1))}
 function changelogSheet(){
 show('Historia aktualizacji','<div class="stack">'+CHANGELOG.map(v=>'<div><h3>Wersja '+v.version+'</h3><small>'+dt(v.date,true)+'</small><ul class="changes">'+v.changes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('')+btn('account','Gotowe','ghost')+'</div>')
 }
@@ -550,7 +639,7 @@ catch(x){if(/-code$/.test(x.code||'')){pendingCode='';localSet('kod',null)}throw
 }
 const mail=v=>'<label class="field">E-mail<input type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" required maxlength="120" value="'+esc(v||'')+'"></label>';
 function loginForm(v=''){
-form('Wczytaj moje dane',mail(v)+secret('Hasło','password','current-password')+btn('forgot','Nie pamiętam hasła','txtbtn'),async(d,b)=>{b.textContent='Loguję…';localSet('auto',null);wanted=null;await store.login(d.email,d.password);dlg.close();notify('Zalogowano')},'Zaloguj','','')
+form('Wczytaj moje dane',mail(v)+secret('Hasło','password','current-password')+btn('forgot','Nie pamiętam hasła','txtbtn'),async(d,b)=>{b.textContent='Loguję…';localSet('auto',null);localSet('ukryte',null);wanted=null;askCars=true;try{await store.login(d.email,d.password)}catch(x){askCars=false;throw x}dlg.close();notify('Zalogowano')},'Zaloguj','','')
 }
 function registerForm(){
 form('Utwórz nową bazę',field('Imię','name','','required maxlength="30" autocomplete="given-name" placeholder="Widoczne przy wspólnych autach"')+mail()+secret('Hasło (co najmniej 8 znaków)','password','new-password','minlength="8"')+'<p class="caption">Tym e-mailem i hasłem wczytasz swoje dane na każdym telefonie.</p>',async(d,b)=>{
@@ -571,7 +660,7 @@ $('dialog form [type=submit]').classList.add('danger')
 }
 function remove(kind,id){
 const obj=car()[kind].find(x=>x.id===id);if(!obj)return;
-show(kind==='rem'?'Usunąć termin?':'Usunąć wpis?','<div class="stack"><p class="note">'+esc(obj.title)+'</p>'+(kind==='entries'&&car().rem.some(r=>r.src===id)?'<p class="caption">Zniknie też termin utworzony z tego wpisu.</p>':'')+'<div class="two">'+btn((kind==='rem'?'remind:':'entry:')+id,'Anuluj','ghost')+btn('confirm:'+kind+':'+id,'Usuń','btn danger')+'</div></div>',car().name)
+show(kind==='rem'?'Usunąć termin?':'Usunąć wpis?','<div class="stack"><p class="note">'+esc(obj.title)+'</p>'+(kind==='entries'&&car().rem.some(r=>r.src===id||r.src==='w:'+id)?'<p class="caption">Zniknie też termin utworzony z tego wpisu.</p>':'')+'<div class="two">'+btn((kind==='rem'?'remind:':'entry:')+id,'Anuluj','ghost')+btn('confirm:'+kind+':'+id,'Usuń','btn danger')+'</div></div>',car().name)
 }
 document.addEventListener('input',ev=>{if(ev.target.dataset?.num)groupInput(ev.target)});
 document.addEventListener('click',ev=>{
@@ -595,7 +684,11 @@ case 'backup':backupSheet();break;
 case 'backupsave':backupSave();break;
 case 'backupload':backupLoad();break;
 case 'update':updates.apply();break;
-case 'checkupdate':{notify('Sprawdzam…');updates.check().then(v=>{if(droid&&updates.apk>droidVersion)show('Nowa wersja instalki','<div class="stack"><p class="note">Pobierz nowy plik i zainstaluj go na obecnej aplikacji. Dane i ikona zostaną.</p><a class="btn aslink" href="'+APK_URL+'">Pobierz</a></div>');else if(updates.ready)accountSheet();else notify(v==='offline'?'Brak połączenia z internetem':v==='pending'?'Pobieram nową wersję, za chwilę będzie gotowa':'Masz najnowszą wersję '+VERSION)});break}
+case 'checkupdate':checkUpdate();break;
+case 'installapk':installApk();break;
+case 'pin':toDroid({type:'pin',data:x}).then(ok=>notify(ok?'Potwierdź dodanie widgetu':'Ten ekran główny nie pozwala dodać widgetu z aplikacji. Przytrzymaj palec na ekranie i wybierz „Widgety”.'));break;
+case 'carsok':{const h=$$('#dialog [data-car]').filter(i=>!i.checked).map(i=>i.dataset.car);if(h.length===allCars.length){error('Zaznacz co najmniej jedno auto.');break}localSet('ukryte',h.length?JSON.stringify(h):null);applyCars();startCar();page='home';done(h.length?'Ukryte auta znajdziesz w Garażu':'Wczytano wszystkie auta',true);nativeSync();break}
+case 'carspick':carsSheet();break;
 case 'logoutask':logoutAsk();break;
 case 'delaccount':deleteAccountForm();break;
 case 'forgot':forgotForm($('dialog [name=email]')?.value);break;
@@ -607,13 +700,15 @@ case 'sample':draftPic=+x;sample();break;
 case 'upload':$('#upload').click();break;
 case 'mileage':mileageForm();break;
 case 'entry':entryForm(x);break;
-case 'remind':remindForm(x);break;
+case 'remind':if(y&&y!==car().id&&byId(y)){select(y);render(false)}remindForm(x);break;
+case 'remall':page='rem';remAll=true;render();break;
+case 'remset':remAll=x==='all';render(false);break;
 case 'termdone':{const e=car().rem.find(k=>k.id===x);if(e)entryForm(null,{t:e.t,title:e.title,note:e.place||'',term:e.id});break}
 case 'ics':{const e=car().rem.find(k=>k.id===x);if(e)deliver(calendarFile(e,car()),'Termin-'+e.date+'.ics','Termin do kalendarza');break}
 case 'notify':notifySheet();break;
 case 'notifyask':toDroid({type:'ask'}).then(()=>dlg.close());break;
 case 'notifytest':toDroid({type:'test'}).then(ok=>notify(ok?'Wysłano próbne powiadomienie':'Powiadomienia są wyłączone'));break;
-case 'widgets':show('Widgety na ekranie','<div class="stack"><p class="caption">Widget „Auto” pokazuje zdjęcie, przebieg, koszty i najbliższy termin. „Terminy” to przewijana lista wszystkich aut. „Dziennik” pozwala przeglądać wpisy, koszty i terminy.</p><ol class="changes"><li>Przytrzymaj palec w pustym miejscu ekranu głównego.</li><li>Wybierz „Widgety” i znajdź AutoDziennik.</li><li>Przytrzymaj wybrany widget i przeciągnij go na ekran.</li></ol>'+btn('account','Gotowe','ghost')+'</div>');break;
+case 'widgets':show('Widgety na ekranie','<div class="stack">'+(droidVersion>2?btn('pin:auto',ic('car',20)+'Dodaj widget „Auto”')+btn('pin:terminy',ic('bell',20)+'Dodaj widget „Terminy”','ghost')+btn('pin:dziennik',ic('book',20)+'Dodaj widget „Dziennik”','ghost'):'')+'<p class="caption">Widget „Auto” pokazuje zdjęcie, przebieg, koszty i najbliższy termin. „Terminy” to przewijana lista wszystkich aut. „Dziennik” pozwala przeglądać wpisy, koszty i terminy.</p><ol class="changes"><li>Przytrzymaj palec w pustym miejscu ekranu głównego.</li><li>Wybierz „Widgety” i znajdź AutoDziennik.</li><li>Przytrzymaj wybrany widget i przeciągnij go na ekran.</li></ol>'+btn('account','Gotowe','ghost')+'</div>');break;
 case 'type':{
 const f=$('dialog form').elements,old=f.t.value;
 if(f.title.value===types[old][2]||!f.title.value||Object.values(types).some(a=>a[2]===f.title.value))f.title.value=types[x][2];
@@ -624,7 +719,7 @@ case 'filter':ft=x;render(false);break;
 case 'everyyear':histPeriod='all';render(false);break;
 case 'report':reportForm();break;
 case 'delcar':deleteCar(x);break;
-case 'delcarok':{const c=byId(x);if(!c)return dlg.close();const own=mine(c);if(own)store.setGone(x,day(30));else store.leave(x);cars=cars.filter(k=>k!==c);if(own)trash=[...trash,{...c,gone:day(30)}];page='car';done(own?'Auto jest w koszu':'Usunięto auto z Twojego garażu',true);break}
+case 'delcarok':{const c=byId(x);if(!c)return dlg.close();const own=mine(c);if(own)store.setGone(x,day(30));else store.leave(x);cars=cars.filter(k=>k!==c);allCars=allCars.filter(k=>k!==c);if(own)trash=[...trash,{...c,gone:day(30)}];page='car';done(own?'Auto jest w koszu':'Usunięto auto z Twojego garażu',true);break}
 case 'trash':trashSheet();break;
 case 'restore':store.setGone(x,null);wanted=x;localSet('auto',x);page='car';done('Przywrócono auto',true);break;
 case 'purge':{const c=trash.find(k=>k.id===x);if(c)show('Usunąć na zawsze?','<div class="stack"><p class="note">Auta '+esc(c.name)+' i jego historii nie będzie można odzyskać.</p><div class="two">'+btn('trash','Anuluj','ghost')+btn('purgeok:'+x,'Usuń','btn danger')+'</div></div>');break}
@@ -640,7 +735,7 @@ case 'newbase':registerForm();break;
 case 'rcat':{const on=el.classList.toggle('sel');el.setAttribute('aria-pressed',on);$('dialog form').oninput();break}
 case 'fromcost':case 'part':histPeriod=period;ft=x||'all';page='book';q='';render();break;
 case 'delete':remove(x,y);break;
-case 'confirm':{const what=car()[x].find(k=>k.id===y)?.title;if(what!==undefined)change((x==='rem'?'usunięty termin: ':'usunięty wpis: ')+what,c=>{c[x]=c[x].filter(k=>k.id!==y);if(x==='entries')c.rem=c.rem.filter(k=>k.src!==y)});done(x==='rem'?'Usunięto termin':'Usunięto wpis');break}
+case 'confirm':{const what=car()[x].find(k=>k.id===y)?.title;if(what!==undefined)change((x==='rem'?'usunięty termin: ':'usunięty wpis: ')+what,c=>{c[x]=c[x].filter(k=>k.id!==y);if(x==='entries')c.rem=c.rem.filter(k=>k.src!==y&&k.src!=='w:'+y)});done(x==='rem'?'Usunięto termin':'Usunięto wpis');break}
 }
 });
 let start;
@@ -657,13 +752,15 @@ const purging=new Set();
 let changeTimer,changes=[];
 store.start({
 auth(on){
-signed=on;ready=false;cars=[];trash=[];render();if(!on)nativeSync();
+signed=on;ready=started=false;cars=[];allCars=[];trash=[];page='home';render();if(!on)nativeSync();
 if(on){pendingCode=pendingCode||localGet('kod')||'';if(pendingCode)joinForm(pendingCode)}
 else if(pendingCode)joinForm(pendingCode)
 },
 data(d){
 ready=d.loaded&&d.cars.every(c=>c.ready)||ready&&d.loaded;if(!ready&&d.loaded)setTimeout(()=>{if(!ready&&signed){ready=true;refresh();nativeSync();openRoute()}},4000);
-cars=d.cars;trash=d.trash;const i=cars.findIndex(c=>c.id===wanted);idx=i>=0?i:Math.max(0,Math.min(idx,cars.length-1));refresh();nativeSync();openRoute();
+allCars=d.cars;trash=d.trash;applyCars();
+if(ready&&!started&&cars.length){started=true;if(!route&&!wantedNew)startCar();if(askCars&&allCars.length>1&&!pendingCode)carsSheet(true);askCars=false}else if(ready)askCars=false;
+refresh();nativeSync();openRoute();
 for(const c of trash)if(c.gone<today&&navigator.onLine&&!purging.has(c.id)){purging.add(c.id);store.purge(c.id).catch(()=>{})}
 },
 change(e){
@@ -676,7 +773,7 @@ const invited=location.hash.match(/^#dolacz-([A-Za-z0-9]{10})$/);
 if(invited){pendingCode=invited[1].toUpperCase();localSet('kod',pendingCode);window.history.replaceState(null,'',location.pathname+location.search)}
 addEventListener('hashchange',()=>{const m=location.hash.match(/^#dolacz-([A-Za-z0-9]{10})$/);if(m){pendingCode=m[1].toUpperCase();localSet('kod',pendingCode);window.history.replaceState(null,'',location.pathname+location.search);joinForm(pendingCode)}});
 for(const n of ['online','offline'])addEventListener(n,()=>{if(signed&&ready)header()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&day()!==today&&signed&&ready)refresh()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){leftAt=Date.now();return}if(!signed||!ready)return;if(cars.length&&leftAt&&Date.now()-leftAt>15000&&Date.now()-routedAt>3000)goHome();else if(day()!==today)refresh()});
 if(droidVersion>1)toDroid({type:'start'}).then(d=>{if(d&&typeof d==='object')window.autoOpen(d)});
 updates.start(()=>{if(signed&&ready)header();notify('Jest nowa wersja. Zaktualizujesz ją w „Konto”.')});
 render();

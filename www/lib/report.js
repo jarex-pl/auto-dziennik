@@ -1,5 +1,5 @@
 // Raport PDF: ładowany dopiero po otwarciu okna raportu
-window.makeReport=async function({cars,types,period,sections,loc,money,dt,today,remText,mileageOf}){
+window.makeReport=async function({cars,types,period,sections,loc,money,dt,today,remText,mileageOf,crop,cropRect}){
 const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4',compress:true});
 for(const [style,data] of Object.entries(window.pdfFonts)){doc.addFileToVFS('Inter-'+style+'.ttf',data);doc.addFont('Inter-'+style+'.ttf','Inter',style)}
 const L=16,R=194,W=R-L,ink=[17,26,33],soft=[96,109,122],teal=[13,133,109],line=[221,227,232];
@@ -12,10 +12,10 @@ const table=o=>{doc.autoTable({margin:{left:L,right:210-R,top:18,bottom:20},them
 const title=(s,y)=>{if(y>252){doc.addPage();y=22}put(s,L,y,13,ink,'bold');return y+3};
 async function picture(c){
  try{
-  const im=new Image(),own=typeof c.pic==='string';im.src=own?c.pic:'garaz.png';await im.decode();
+  const im=new Image(),own=typeof c.pic==='string';k=own?crop(c.pic,c.y):null;im.src=own?k.src:'garaz.png';await im.decode();
   const ratio=84/36,cv=document.createElement('canvas');cv.width=1008;cv.height=432;
   let w=im.naturalWidth,h=im.naturalHeight,sx,sy,sw,sh;
-  if(own){sw=Math.min(w,h*ratio);sh=sw/ratio;sx=(w-sw)/2;sy=(h-sh)*c.y/100}
+  if(own)[sx,sy,sw,sh]=cropRect(w,h,ratio,k);
   else{sh=h/3-4;sw=sh*ratio;sx=Math.min(w-sw,w*.59-sw/2);sy=c.pic*h/3+2}
   cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.86)
  }catch{return null}
@@ -44,7 +44,7 @@ for(const [n,{car:c,entries}] of cars.entries()){
   y=74;
  }else{put(c.name,L,y+1,20,ink,'bold');y+=13}
  if(sections.sum){
-  const kms=entries.map(e=>e.km),dist=kms.length>1?Math.max(...kms)-Math.min(...kms):0,litres=entries.reduce((a,e)=>a+(e.l||0),0);
+  const kms=entries.map(e=>e.km).filter(Boolean),dist=kms.length>1?Math.max(...kms)-Math.min(...kms):0,litres=entries.reduce((a,e)=>a+(e.l||0),0);
   [['Łączne koszty',money(total)],['Liczba wpisów',loc(entries.length)],['Dystans między wpisami',dist?loc(dist)+' km':'–'],['Zatankowano',litres?loc(litres,1)+' l':'–']].forEach(([a,b],i)=>{const x=L+i*W/4;put(a,x,y,8.5,soft);put(b,x,y+7,14,ink,'bold')});
   y+=19;
   const parts=Object.keys(types).map(t=>[t,entries.filter(e=>e.t===t)]).filter(p=>p[1].length).map(([t,a])=>[t,a.length,a.reduce((s,e)=>s+e.cost,0)]).sort((a,b)=>b[2]-a[2]);
@@ -67,7 +67,7 @@ for(const [n,{car:c,entries}] of cars.entries()){
   y=title('Historia wpisów',y);
   if(!entries.length){put('Brak wpisów w wybranym okresie.',L,y+5,10,soft);y+=16}
   else y=table({startY:y,showFoot:'lastPage',head:[['Data','Rodzaj','Opis','Przebieg','Koszt']],
-   body:entries.map(e=>[dt(e.date),types[e.t][0],clean([e.title+(e.l?' ('+loc(e.l,e.l%1?String(e.l).split('.')[1].length:0)+' l)':''),e.until?'Ważne do '+dt(e.until,true):'',sections.notes?e.note:''].filter(Boolean).join('\n')),loc(e.km)+' km',money(e.cost)]),
+   body:entries.map(e=>[dt(e.date),types[e.t][0],clean([e.title+(e.l?' ('+loc(e.l,e.l%1?String(e.l).split('.')[1].length:0)+' l)':''),e.until?'Ważne do '+dt(e.until,true):'',sections.notes?e.note:''].filter(Boolean).join('\n')),e.km?loc(e.km)+' km':'–',money(e.cost)]),
    foot:[['Razem','','','',money(total)]],
    columnStyles:{0:{cellWidth:25},1:{cellWidth:22},3:{cellWidth:27,halign:'right'},4:{cellWidth:28,halign:'right',fontStyle:'bold'}},
    didParseCell:d=>{if(d.section!=='body'&&d.column.index>2)d.cell.styles.halign='right'}})+12;

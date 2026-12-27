@@ -247,6 +247,6 @@ export function importCars(list) {
     const empty = { id, km: c.km, oil: null, entries: [], rem: [] };
     const entries = c.entries.map((e) => ({ ...e, id: map.get(e.id), by: undefined }));
     for (let i = 0; i < entries.length; i += 200) commit(empty, { ...empty, entries: entries.slice(i, i + 200) }, 'wczytano kopię zapasową');
-    commit(empty, { ...empty, oil: c.oil || null, rem: c.rem.map((r) => ({ ...r, id: newId(), ...(r.src ? { src: map.get(r.src) } : {}) })) }, 'wczytano terminy z kopii');
+    commit(empty, { ...empty, oil: c.oil || null, rem: c.rem.map((r) => ({ ...r, id: newId(), ...(r.src ? { src: r.src.startsWith('w:') ? 'w:' + (map.get(r.src.slice(2)) || newId()) : map.get(r.src) } : {}) })) }, 'wczytano terminy z kopii');
   }
 }
