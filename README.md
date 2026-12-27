@@ -4,7 +4,7 @@ Dziennik samochodu: historia, koszty i terminy, wspólnie na kilku telefonach.
 
 **Aplikacja:** https://jarex-pl.github.io/auto-dziennik/
 
-**Android (APK):** https://github.com/jarex-pl/auto-dziennik/raw/main/www/AutoDziennik.apk
+**Android (APK):** https://github.com/jarex-pl/auto-dziennik/raw/main/www/AutoDziennik-1.3.apk
 
 ![Kod QR aplikacji](docs/kod-qr.png)
 
@@ -18,7 +18,7 @@ Dziennik samochodu: historia, koszty i terminy, wspólnie na kilku telefonach.
 `android/` to małe okno, które wczytuje stronę z `www/`, więc nowe wersje strony pojawiają się w niej same. Nową instalkę wydaje się tylko po zmianie w `android/`:
 1. Zwiększ `APK_VERSION` w `www/js/config.js`.
 2. Wyślij zmiany do gałęzi `apk-budowa`. GitHub zbuduje niepodpisany plik i odłoży go w gałęzi `apk-robocze`.
-3. Podpisz go tym samym kluczem co wcześniej (`apksigner`) i zapisz jako `www/AutoDziennik.apk`. Klucza nie wolno dodawać do repozytorium.
+3. Podpisz go tym samym kluczem co wcześniej (`apksigner`) i zapisz jako `www/AutoDziennik-<wersja>.apk` (nowa nazwa za każdym razem, ta sama w `APK_URL`). Klucza nie wolno dodawać do repozytorium.
 
 ## Nowa wersja
 1. Dopisz wpis na górze listy w `www/js/version.js` (np. 1.0.1).
