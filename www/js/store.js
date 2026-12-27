@@ -10,7 +10,7 @@ const random = (n, abc) => {
 };
 export const newId = () => random(20, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789');
 const ENTRY = ['t', 'title', 'date', 'km', 'cost', 'l', 'until', 'next', 'note'];
-const TERM = ['t', 'title', 'date', 'km', 'src'];
+const TERM = ['t', 'title', 'date', 'km', 'src', 'time', 'place', 'notify'];
 const only = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const same = (a, b, keys) => JSON.stringify(only(a, keys)) === JSON.stringify(only(b, keys));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -114,7 +114,7 @@ function push() {
     if (!uid) return;
     const all = [...live].filter(([, c]) => c.data).map(([id, { data: d, entries, terms, photo }]) => ({
       id, name: d.name, year: d.year, engine: d.engine || '', plate: d.plate || '', km: d.km || 0, y: d.y ?? 50,
-      pic: d.pic === 'own' ? (photo ?? 0) : d.pic ?? 0, own: d.pic === 'own', oil: d.oil || null, gone: d.gone || null,
+      pic: d.pic === 'own' ? (photo ?? '') : d.pic ?? 0, own: d.pic === 'own', oil: d.oil || null, gone: d.gone || null,
       created: d.created?.toMillis?.() ?? Date.now(), entries: entries || [], rem: terms || [], ready: !!entries && !!terms,
       people: d.memberIds.map((u) => ({ uid: u, name: d.members?.[u] || 'Osoba', owner: u === d.owner, me: u === uid }))
     })).sort((a, b) => a.created - b.created || a.id.localeCompare(b.id));

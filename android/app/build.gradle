@@ -5,8 +5,8 @@ def apk = (config =~ /APK_VERSION = (\d+)/)[0][1] as int
 android {
     namespace 'pl.jarex.autodziennik'
     compileSdk 35
-    defaultConfig { applicationId 'pl.jarex.autodziennik'; minSdk 26; targetSdk 35; versionCode apk; versionName "1.1.$apk" }
-    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+    defaultConfig { applicationId 'pl.jarex.autodziennik'; minSdk 26; targetSdk 35; versionCode apk; versionName "1.$apk" }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro' } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-dependencies { implementation 'androidx.webkit:webkit:1.12.1'; implementation 'androidx.core:core:1.13.1' }
+dependencies { implementation 'androidx.webkit:webkit:1.12.1'; implementation 'androidx.core:core:1.13.1'; implementation 'androidx.core:core-remoteviews:1.1.0' }

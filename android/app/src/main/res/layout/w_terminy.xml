@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/w_tlo" android:clipToOutline="true" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="12dp" android:theme="@android:style/Theme.DeviceDefault">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+<ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/i_bell" android:tint="#69F1CF" android:contentDescription="" />
+<TextView android:id="@+id/tytul" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:text="Najbliższe terminy" android:textColor="#F4F8FC" android:textSize="16sp" android:textStyle="bold" />
+<ImageView android:id="@+id/dodaj" android:layout_width="32dp" android:layout_height="32dp" android:padding="8dp" android:background="@drawable/w_przycisk" android:src="@drawable/i_plus" android:tint="#05281F" android:contentDescription="Dodaj termin" />
+</LinearLayout>
+<ListView android:id="@+id/lista" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp" android:divider="#14FFFFFF" android:dividerHeight="1dp" android:scrollbars="none" android:clipToPadding="false" android:paddingBottom="8dp" />
+<TextView android:id="@+id/pusto" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:padding="16dp" android:text="Otwórz AutoDziennik i zaloguj się" android:textColor="#A4B0BF" android:textSize="15sp" android:visibility="gone" />
+</LinearLayout>

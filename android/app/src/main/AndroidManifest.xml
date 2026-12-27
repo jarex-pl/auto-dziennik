@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <application android:label="AutoDziennik" android:icon="@mipmap/ic_launcher" android:theme="@style/App"
         android:allowBackup="false" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="false">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
@@ -17,6 +21,27 @@
                 <data android:scheme="https" android:host="jarex-pl.github.io" android:pathPrefix="/auto-dziennik" />
             </intent-filter>
         </activity>
+        <receiver android:name=".Alarmy" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".Widgety$Auto" android:exported="false" android:label="AutoDziennik: Auto">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/wi_auto" />
+        </receiver>
+        <receiver android:name=".Widgety$Terminy" android:exported="false" android:label="AutoDziennik: Terminy">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/wi_terminy" />
+        </receiver>
+        <receiver android:name=".Widgety$Dziennik" android:exported="false" android:label="AutoDziennik: Dziennik">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/wi_dziennik" />
+        </receiver>
+        <service android:name=".Odswiez" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="pl.jarex.autodziennik.pliki" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/pliki" />
         </provider>

@@ -1,10 +1,12 @@
 package pl.jarex.autodziennik;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -13,31 +15,28 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowInsets;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import androidx.core.content.FileProvider;
-import androidx.webkit.WebSettingsCompat;
-import androidx.webkit.WebViewCompat;
-import androidx.webkit.WebViewFeature;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
-import java.util.Collections;
 import org.json.JSONObject;
 
 /** Okno aplikacji. Ekrany pochodzą ze strony i aktualizują się same; tu są tylko funkcje telefonu: pliki, wysyłanie, schowek. */
 public class MainActivity extends Activity {
-    private static final String ORIGIN = "https://jarex-pl.github.io";
-    private static final String HOME = ORIGIN + "/auto-dziennik/";
+    private static final String HOME = Okno.HOME;
     private static final int PICK = 7;
+    static boolean visible;
+    private JSONObject route;
     private WebView web;
     private ValueCallback<Uri[]> picking;
     private boolean failed;
@@ -46,8 +45,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(11, 15, 20));
+        web = Okno.create(this, this::handle);
+        remember(getIntent());
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(11, 15, 20));
         root.addView(web);
@@ -59,29 +58,6 @@ public class MainActivity extends Activity {
             return WindowInsets.CONSUMED;
         });
 
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
-        s.setSupportZoom(false);
-        s.setTextZoom(Math.min(s.getTextZoom(), 115));
-        s.setUserAgentString(s.getUserAgentString() + " AutoDziennikAndroid/" + versionCode());
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, false);
-        // Most działa wyłącznie dla naszej strony i tylko w głównym oknie.
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
-            WebViewCompat.addWebMessageListener(web, "AutoDziennikAndroid", Collections.singleton(ORIGIN), (view, message, origin, mainFrame, reply) -> {
-                String here = view.getUrl();
-                if (!mainFrame || here == null || !here.startsWith(HOME) || message.getData() == null) return;
-                String id = "";
-                boolean ok = false;
-                try {
-                    JSONObject m = new JSONObject(message.getData());
-                    id = m.optString("id");
-                    ok = handle(m);
-                } catch (Exception ignored) { }
-                try { reply.postMessage(new JSONObject().put("id", id).put("ok", ok).toString()); } catch (Exception ignored) { }
-            });
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         if (state == null || web.restoreState(state) == null) web.loadUrl(target(getIntent()));
@@ -98,21 +74,30 @@ public class MainActivity extends Activity {
         web.loadUrl(target(getIntent()));
     }
 
-    private long versionCode() {
-        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
-    }
-
-    private static boolean ours(Uri u) {
-        return u != null && "https".equals(u.getScheme()) && "jarex-pl.github.io".equals(u.getHost()) && u.getPath() != null
-            && (u.getPath() + "/").startsWith("/auto-dziennik/") && !u.getPath().endsWith(".apk");
-    }
-
     private static String target(Intent i) {
-        return i != null && ours(i.getData()) ? i.getDataString() : HOME;
+        return i != null && Okno.ours(i.getData()) ? i.getDataString() : HOME;
     }
 
-    private boolean handle(JSONObject m) throws Exception {
+    /** Widget albo powiadomienie mówi, co otworzyć. */
+    private void remember(Intent i) {
+        route = null;
+        if (i == null || !i.hasExtra("go") || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        try { route = new JSONObject().put("go", i.getStringExtra("go")).put("car", i.getStringExtra("car")).put("id", i.getStringExtra("id")); } catch (Exception ignored) { }
+    }
+
+    private Object handle(JSONObject m) throws Exception {
         String type = m.getString("type");
+        if (type.equals("start")) { JSONObject r = route; route = null; return r == null ? (Object) true : r; }
+        if (type.equals("perm")) return Alarmy.allowed(this);
+        if (type.equals("test")) return Alarmy.show(this, "AutoDziennik", "Powiadomienia działają. Tak będzie wyglądać przypomnienie o wizycie.", "", "");
+        if (type.equals("ask")) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && (!Dane.prefs(this).getBoolean("pytano", false) || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+                Dane.prefs(this).edit().putBoolean("pytano", true).apply();
+                requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 9);
+            } else if (!Alarmy.allowed(this)) startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            return true;
+        }
         if (type.equals("copy")) {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("AutoDziennik", m.getString("data")));
             return true;
@@ -155,11 +140,21 @@ public class MainActivity extends Activity {
     private class Client extends WebViewClient {
         @Override
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-            if (ours(r.getUrl())) return false;
+            if (Okno.ours(r.getUrl())) return false;
             String scheme = r.getUrl().getScheme();
             if ("https".equals(scheme) || "mailto".equals(scheme))
                 try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception ignored) { }
             return true;
+        }
+
+        /** Po zainstalowaniu nowej instalki od razu przechodzimy na najnowszą wersję strony. */
+        @Override
+        public void onPageFinished(WebView v, String url) {
+            long version = Okno.version(MainActivity.this);
+            if (url == null || !url.startsWith(HOME) || failed || Dane.prefs(MainActivity.this).getLong("strona", 0) == version) return;
+            Dane.prefs(MainActivity.this).edit().putLong("strona", version).apply();
+            v.evaluateJavascript("navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(async r=>{if(!r||!navigator.serviceWorker.controller)return;const go=w=>{navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload());w.postMessage('aktualizuj')};"
+                + "await r.update().catch(()=>{});if(r.waiting)return go(r.waiting);const w=r.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed')go(w)})})", null);
         }
 
         @Override
@@ -196,7 +191,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (ours(i.getData())) web.loadUrl(i.getDataString());
+        remember(i);
+        if (route != null) web.evaluateJavascript("!!window.autoOpen&&(window.autoOpen(" + route + "),true)", ok -> { if ("true".equals(ok)) route = null; });
+        if (Okno.ours(i.getData())) web.loadUrl(i.getDataString());
     }
 
     @Override
@@ -211,10 +208,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); web.onPause(); }
+    protected void onPause() { super.onPause(); visible = false; web.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); visible = true; web.onResume(); }
 
     @Override
     protected void onDestroy() {

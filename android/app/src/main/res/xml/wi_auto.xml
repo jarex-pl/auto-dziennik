@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="250dp" android:minHeight="150dp" android:minResizeWidth="180dp" android:minResizeHeight="100dp" android:targetCellWidth="4" android:targetCellHeight="2" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:updatePeriodMillis="3600000" android:initialLayout="@layout/w_auto" android:previewLayout="@layout/w_auto" android:previewImage="@drawable/ic_foreground" android:description="@string/opis_auto" />

@@ -11,4 +11,4 @@ adb shell input keyevent 4; sleep 3; S 4-wstecz
 adb logcat -d | grep -E "AndroidRuntime|FATAL|CONSOLE" | tail -60 > out/log.txt
 # funkcje telefonu w wersji testowej
 adb uninstall pl.jarex.autodziennik; adb install android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -W -n pl.jarex.autodziennik/.MainActivity; sleep 25; node tools/apk-most.mjs > out/most.txt 2>&1; adb exec-out screencap -p > out/5-wyslij.png
+adb shell am start -W -n pl.jarex.autodziennik/.MainActivity; sleep 25; node tools/apk-most.mjs > out/most.txt 2>&1; true

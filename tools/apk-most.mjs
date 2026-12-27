@@ -18,4 +18,28 @@ await js("(()=>{const i=document.createElement('input');i.type='file';i.accept='
 out.oknoWyboru = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity|ResumedActivity/.test(l))?.trim(); sh('shell input keyevent 4'); await wait(1500);
 out.wyslij = await send({ id: 'd', type: 'share', name: 'Raport-test.pdf', mime: 'application/pdf', data: 'JVBERi0xLjQ=' }); await wait(2500);
 out.oknoWysylania = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity|ResumedActivity/.test(l))?.trim();
+sh('shell input keyevent 4'); await wait(1500);
+// dane przykładowe: widgety i powiadomienia
+const { readFileSync } = await import('node:fs'); const image = readFileSync('tools/probka.jpg').toString('base64');
+const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), colors = { fuel: '#70e7c7', wrench: '#7fb7ff', warn: '#ff9fb2', tire: '#bd9bfa', shield: '#ffbc79', calendar: '#7fdee9', parking: '#ead67a', wash: '#a9df76', other: '#bac4d7' };
+const soon = Date.now() + 45000;
+const car = (id, name, plate, img) => ({ id, name, plate, km: '312 400 km', year: '2026', cost: '3 815,40 zł', img,
+  terms: [{ id: 'T1' + id, t: 'wrench', title: 'Wizyta u mechanika', sub: 'jutro, 10:30 · Warsztat Kowalski', date: day(1), near: 'date', kmLeft: 0, kmText: '' }, { id: 'T2' + id, t: 'shield', title: 'Ubezpieczenie OC', sub: 'Ważne do 8 stycznia 2027', date: day(12), near: 'date', kmLeft: 0, kmText: '' }, { id: 'T3' + id, t: 'calendar', title: 'Badanie techniczne', sub: 'Ważne do 13 lutego 2027', date: day(48), near: 'date', kmLeft: 0, kmText: '' }, { id: 'T4' + id, t: 'wrench', title: 'Wymiana oleju', sub: 'Do 13 gru 2027 lub 321 820 km', date: day(350), near: 'km', kmLeft: 9420, kmText: 'Za 9 420 km' }],
+  entries: [['fuel', 'Tankowanie', '25 gru 2026 · 312 400 km', '204,12 zł'], ['wrench', 'Wymiana oleju i filtrów', '13 gru 2026 · 311 820 km · Anna', '649 zł'], ['tire', 'Zmiana opon na zimowe', '19 lis 2026 · 310 990 km', '180 zł'], ['fuel', 'Tankowanie', '3 lis 2026 · 310 380 km', '246,89 zł'], ['warn', 'Klocki hamulcowe', '20 paź 2026 · 309 500 km', '720 zł']].map(([t, title, sub, val], i) => ({ id: 'E' + i, t, title, sub, val })),
+  costs: [['shield', 'Polisa', '1 890 zł', 495], ['wrench', 'Serwis', '929 zł', 243], ['fuel', 'Paliwo', '667,40 zł', 175], ['tire', 'Opony', '180 zł', 47]].map(([t, title, val, part]) => ({ t, title, val, part })),
+  alerts: id === 'A' ? [{ at: soon, term: 'T1A', title: 'Jutro: Wizyta u mechanika', text: name + ' (' + plate + ') · 10:30 · Warsztat Kowalski' }] : [] });
+sh('shell pm grant pl.jarex.autodziennik android.permission.POST_NOTIFICATIONS');
+out.dane = await send({ id: 'e', type: 'sync', data: JSON.stringify({ signed: true, colors, cars: [car('A', 'Audi A6 Allroad', 'QA 08868', image), car('B', 'Toyota Yaris Cross', 'QB 67890', image)] }) });
+out.alarm = sh('shell dumpsys alarm').split('\n').filter((l) => /autodziennik/.test(l)).slice(0, 4);
+out.odswiezanie = sh('shell dumpsys jobscheduler').split('\n').filter((l) => /autodziennik.*Odswiez/.test(l)).slice(0, 2);
+out.zgoda = await send({ id: 'f', type: 'perm' });
+sh('shell appwidget grantbind --package pl.jarex.autodziennik --user 0'); sh('shell am start -W -n pl.jarex.autodziennik/.Podglad'); await wait(5000); sh('shell screencap -p /sdcard/w1.png'); sh('pull /sdcard/w1.png out/6-widgety.png');
+const tap = async (text, desc) => { sh('shell uiautomator dump /sdcard/u.xml'); const x = sh('shell cat /sdcard/u.xml'); const all = [...x.matchAll(/<node [^>]*>/g)].map((m) => m[0]).filter((n) => (desc ? n.includes(`content-desc="${text}"`) : n.includes(`text="${text}"`))); const n = all.at(-1); if (!n) return 'brak: ' + text; const [, a, b, c, d] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n).map(Number); sh(`shell input tap ${(a + c) >> 1} ${(b + d) >> 1}`); await wait(2500); return 'ok'; };
+out.zakladka = await tap('Koszty'); out.nastepne = await tap('Następne auto', true); sh('shell screencap -p /sdcard/w2.png'); sh('pull /sdcard/w2.png out/7-widgety.png');
+await wait(Math.max(0, soon + 8000 - Date.now()));
+out.powiadomienie = sh('shell dumpsys notification --noredact').split('\n').filter((l) => /android\.title=|android\.text=/.test(l) && /Wizyta|Audi/.test(l)).slice(0, 3);
+sh('shell cmd statusbar expand-notifications'); await wait(2500); sh('shell screencap -p /sdcard/w3.png'); sh('pull /sdcard/w3.png out/8-powiadomienie.png'); sh('shell cmd statusbar collapse'); await wait(1000);
+out.wierszListy = await tap('Ubezpieczenie OC'); await wait(1500); out.poDotknieciu = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity/.test(l))?.trim();
+sh('shell am force-stop pl.jarex.autodziennik'); await wait(500); sh('shell am start -W -n pl.jarex.autodziennik/.Podglad'); await wait(1500);
+out.praca = sh('shell cmd jobscheduler run -f pl.jarex.autodziennik 1'); await wait(9000); out.bledy = sh('logcat -d').split('\n').filter((l) => /FATAL EXCEPTION|AndroidRuntime: (java|Caused)/.test(l)).slice(-5);
 console.log(JSON.stringify(out, null, 1)); process.exit(0);

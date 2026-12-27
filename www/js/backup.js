@@ -6,7 +6,7 @@ async function key(password, salt, rounds) {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
-const ENTRY = ['id', 't', 'title', 'date', 'km', 'cost', 'l', 'until', 'next', 'note'], TERM = ['id', 't', 'title', 'date', 'km', 'src'];
+const ENTRY = ['id', 't', 'title', 'date', 'km', 'cost', 'l', 'until', 'next', 'note'], TERM = ['id', 't', 'title', 'date', 'km', 'src', 'time', 'place', 'notify'];
 const only = (o, k) => Object.fromEntries(k.filter((x) => o[x] !== undefined).map((x) => [x, o[x]]));
 
 export async function pack(cars, password) {
@@ -36,6 +36,7 @@ export async function unpack(file, password) {
     oil: c.oil ? { m: whole(c.oil.m, 999), km: whole(c.oil.km, 9999999) } : null,
     entries: (c.entries || []).filter((e) => day(e.date)).map((e) => ({ id: text(e.id, 40), t: kind(e.t), title: text(e.title, 80) || 'Wpis', date: e.date, km: whole(e.km, 9999999), cost: whole(e.cost, 999999999),
       l: e.l > 0 && e.l < 1e7 ? Number(e.l) : null, until: day(e.until), next: e.next ? { m: whole(e.next.m, 999), km: whole(e.next.km, 9999999) } : null, note: text(e.note, 1000) })),
-    rem: (c.rem || []).filter((r) => day(r.date) || r.km > 0).map((r) => ({ id: text(r.id, 40), t: kind(r.t), title: text(r.title, 80) || 'Termin', ...(day(r.date) ? { date: r.date } : {}), ...(r.km > 0 ? { km: whole(r.km, 99999999) } : {}), ...(r.src ? { src: text(r.src, 40) } : {}) }))
+    rem: (c.rem || []).filter((r) => day(r.date) || r.km > 0).map((r) => ({ id: text(r.id, 40), t: kind(r.t), title: text(r.title, 80) || 'Termin', ...(day(r.date) ? { date: r.date } : {}), ...(r.km > 0 ? { km: whole(r.km, 99999999) } : {}), ...(r.src ? { src: text(r.src, 40) } : {}),
+      ...(/^\d\d:\d\d$/.test(r.time) ? { time: r.time } : {}), ...(r.place ? { place: text(r.place, 80) } : {}), ...(Array.isArray(r.notify) ? { notify: r.notify.slice(0, 10).map((m) => whole(m, 100000)) } : {}) }))
   }));
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/wiersz" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingTop="9dp" android:paddingBottom="9dp">
+<FrameLayout android:layout_width="36dp" android:layout_height="36dp">
+<ImageView android:id="@+id/kolo" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_kolo" android:contentDescription="" />
+<ImageView android:id="@+id/ikona" android:layout_width="19dp" android:layout_height="19dp" android:layout_gravity="center" android:src="@drawable/t_shield" android:contentDescription="" />
+</FrameLayout>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="11dp" android:orientation="vertical">
+<TextView android:id="@+id/w_tytul" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:text="Ubezpieczenie OC" android:textColor="#F4F8FC" android:textSize="14sp" android:textStyle="bold" />
+<TextView android:id="@+id/w_opis" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#A4B0BF" android:textSize="12sp" />
+<ImageView android:id="@+id/pasek" android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="7dp" android:scaleType="fitXY" android:contentDescription="" android:visibility="gone" />
+</LinearLayout>
+<TextView android:id="@+id/w_wartosc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="9dp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:text="Za 12 dni" android:textColor="#FFC177" android:textSize="13sp" android:textStyle="bold" />
+</LinearLayout>

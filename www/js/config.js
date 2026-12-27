@@ -12,4 +12,4 @@ export const APP_URL = "https://jarex-pl.github.io/auto-dziennik/";
 // Plik instalacyjny na Androida.
 export const APK_URL = "https://github.com/jarex-pl/auto-dziennik/raw/main/www/AutoDziennik.apk";
 // Numer najnowszej instalki (versionCode). Zwiększ tylko wtedy, gdy zmienia się folder android/.
-export const APK_VERSION = 1;
+export const APK_VERSION = 2;

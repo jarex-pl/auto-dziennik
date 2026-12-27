@@ -55,3 +55,8 @@ input[type=file]{padding:10px}input[type=date]{min-height:50px}.danger .grow{col
 main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}#mobile .navbtn{height:64px;gap:3px}#mobile .plus{width:52px;height:46px;border-radius:16px}#toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 }
 .sample.fit{aspect-ratio:var(--ratio,2)}
+/* Zdjęcia z garaz.png zawsze w prawdziwych proporcjach, niezależnie od ramki */
+.bgpic:not(.own) img.sprite{width:auto!important;aspect-ratio:1;left:50%!important;right:auto!important;transform:translateX(-58%);max-width:none}
+.sample .bgpic:not(.own) img.sprite{transform:translateX(-52%)}.start .pic{height:auto;aspect-ratio:2.2}
+.subcar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:6px}.subcar small{margin:0!important}.subcar .plate{height:24px;border-radius:4px}
+input[type=time]{min-height:50px;appearance:none}

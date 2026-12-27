@@ -1,5 +1,12 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.2.0", date: "2026-12-27", changes: [
+    "Wizyty u mechanika i w innych miejscach: data, godzina i miejsce.",
+    "Powiadomienia na Androidzie, na przykład dzień i godzinę wcześniej. Na iPhonie przez kalendarz.",
+    "Trzy widgety na ekran główny Androida: Auto, Terminy i Dziennik.",
+    "Z terminu jednym dotknięciem powstaje wpis w historii.",
+    "Numer rejestracyjny w oknie wpisu, auta na zdjęciach nie są już ściśnięte."
+  ] },
   { version: "1.1.0", date: "2026-12-27", changes: [
     "Aplikacja na Androida do pobrania (plik APK).",
     "Lepsze proporcje na telefonie, własne zdjęcie auta jest większe.",
