@@ -3,7 +3,7 @@ name: Instalka Android
 on:
   push:
     branches: [apk-budowa]
-    paths: ['android/**', '.github/workflows/apk.yml']
+    paths: ['android/**', 'tools/apk*', '.github/workflows/apk.yml']
   workflow_dispatch:
 permissions:
   contents: write
