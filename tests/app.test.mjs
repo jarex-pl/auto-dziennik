@@ -71,7 +71,8 @@ await step('dane zostają po zamknięciu i otwarciu', async () => { await a.p.re
 await step('praca bez internetu', async () => {
   await a.p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active && (await caches.keys()).length > 0);
   await a.p.reload(); await a.see('Toyota Test'); await a.ctx.setOffline(true); await a.p.reload(); await a.see('Toyota Test');
-  await a.tap('entry'); await a.tap('type:wash'); await a.set('cost', '35'); await a.ok(); await a.see('Mycie auta'); await a.see('Offline', '#head');
+  await a.tap('entry'); await a.tap('type:wash'); await a.set('cost', '35'); await a.ok(); await a.see('Mycie auta');
+  await a.see('Offline', '#head');
   await a.p.reload(); await a.tap('page:book'); await a.see('Mycie auta'); await a.ctx.setOffline(false);
 });
 await step('raport PDF', async () => {

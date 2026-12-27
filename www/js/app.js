@@ -179,10 +179,10 @@ return ({'offline':'Brak połączenia z internetem. Spróbuj ponownie.','auth/ne
 'auth/email-already-in-use':'To konto już istnieje. Wybierz „Wczytaj moje dane”.','auth/weak-password':'Hasło jest za krótkie. Użyj co najmniej 8 znaków.','auth/too-many-requests':'Za dużo prób. Odczekaj kilka minut.',
 'permission-denied':'Serwer nie przyjął zmiany. Możliwe, że nie masz już dostępu do tego auta.','no-code':'Nie ma takiego kodu albo auto zostało usunięte. Poproś o nowy.','old-code':'Ten kod stracił ważność. Poproś o nowy.','used-code':'Ten kod został już użyty. Poproś o nowy.','own-code':'To Twój własny kod. Podaj go drugiej osobie.'})[c]||'Coś poszło nie tak. Spróbuj ponownie.'+(c?' ('+c+')':'')
 }
-/** Zmienia auto: robi kopię, wprowadza zmianę i zapisuje różnicę w bazie. */
+/** Zmienia auto: robi kopię, wprowadza zmianę i zapisuje różnicę. Lista na ekranie zawsze pochodzi z bazy, więc pokazuje tylko to, co naprawdę zapisano. */
 function change(what,edit,c=car()){
 const now={...c,entries:c.entries.map(e=>({...e})),rem:c.rem.map(r=>({...r}))};edit(now);
-cars[cars.indexOf(c)]=now;store.commit(c,now,what)
+store.commit(c,now,what) // ekran odświeży się, gdy baza potwierdzi zapis w telefonie
 }
 const field=(label,key,value='',options='required maxlength="60"')=>'<label class="field">'+label+'<input name="'+key+'" value="'+esc(value)+'" '+options+'></label>';
 const num='inputmode="numeric" data-num="int" maxlength="9" required';
