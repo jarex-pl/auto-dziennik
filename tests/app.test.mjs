@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 
 const FULL = process.env.BEZ_BAZY !== '1'; // BEZ_BAZY=1: sam interfejs, gdy emulator Firestore jest niedostępny
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const VER = JSON.parse(readFileSync('www/version.json', 'utf8')).version;
 let nextVersion = false;
 http.createServer((q, s) => {
   let p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (p.endsWith('/')) p += 'index.html';
@@ -14,7 +15,7 @@ http.createServer((q, s) => {
   if (!existsSync(f) || !statSync(f).isFile()) { s.writeHead(404).end(); return; }
   let body = readFileSync(f);
   if (p === '/index.html') body = body.toString().replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080");
-  if (nextVersion && /(sw|js\/version)\.js$|version\.json$/.test(p)) body = body.toString().replaceAll('1.0.0', '9.9.9');
+  if (nextVersion && /(sw|js\/version)\.js$|version\.json$/.test(p)) body = body.toString().replaceAll(VER, '9.9.9');
   s.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream', 'cache-control': 'max-age=600' }).end(body);
 }).listen(5000, '127.0.0.1');
 
@@ -55,7 +56,7 @@ await step('ekran startowy i nowe konto', async () => {
 });
 await step('dodanie auta', async () => {
   await a.tap('editcar'); await a.set('name', 'Toyota Test'); await a.set('year', '2020'); await a.set('engine', '1.5'); await a.set('km', '50000'); await a.set('plate', 'qa 777xy'); await a.ok();
-  await a.see('Toyota Test', '.hero'); await a.see('QA 777XY', '.hero'); await a.see('50 000');
+  await a.see('Toyota Test', '.hero'); await a.p.waitForSelector('.hero img.plate[alt="QA 777XY"]'); await a.see('50 000');
 });
 await step('wpisy: paliwo, olej z interwałem, polisa', async () => {
   await a.tap('entry'); await a.tap('type:fuel'); await a.set('cost', '250,50'); await a.set('l', '40'); await a.set('km', '50100'); await a.ok(); await a.see('250,50 zł');
@@ -120,7 +121,7 @@ if (FULL) {
   });
 }
 await step('aktualizacja bez utraty danych', async () => {
-  await a.tap('account'); await a.tap('checkupdate'); await a.see('najnowszą wersję 1.0.0', '#toast'); await a.tap('close');
+  await a.tap('account'); await a.tap('checkupdate'); await a.see('najnowszą wersję ' + VER, '#toast'); await a.tap('close');
   nextVersion = true; await a.tap('account'); await a.tap('checkupdate'); await a.see('Nowa wersja jest gotowa', '#dialog'); await Promise.all([a.p.waitForEvent('load'), a.tap('update')]);
   await a.see('Toyota Test'); await a.tap('account'); await a.see('Masz wersję 9.9.9', '#dialog'); await a.tap('close');
 });

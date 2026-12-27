@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' }
+// Numer instalki: ten sam co APK_VERSION w www/js/config.js
+def config = file('../../www/js/config.js').text
+def apk = (config =~ /APK_VERSION = (\d+)/)[0][1] as int
+android {
+    namespace 'pl.jarex.autodziennik'
+    compileSdk 35
+    defaultConfig { applicationId 'pl.jarex.autodziennik'; minSdk 26; targetSdk 35; versionCode apk; versionName "1.1.$apk" }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.12.1'; implementation 'androidx.core:core:1.13.1' }

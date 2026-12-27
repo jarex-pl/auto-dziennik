@@ -1,5 +1,5 @@
 // Plik tworzony przez `npm run build`. Nie edytuj ręcznie.
-const CACHE = 'autodziennik-1.0.0-2483b8f3bc';
+const CACHE = 'autodziennik-1.1.0-55a31b4b7d';
 const FILES = [
  "./",
  "fonts/inter-latin-ext.woff2",
@@ -32,8 +32,13 @@ self.addEventListener('activate', (e) => e.waitUntil(caches.keys()
   .then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('/version.json')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || /\/version\.json$|\.apk$/.test(url.pathname)) return;
   // Cała aplikacja zawsze z jednej wersji: z pamięci, a sieć tylko dla plików spoza listy.
   const key = e.request.mode === 'navigate' ? './' : e.request;
-  e.respondWith(caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: true })).then((hit) => hit || fetch(e.request)));
+  e.respondWith(caches.open(CACHE).then(async (c) => {
+    const hit = await c.match(key, { ignoreSearch: true });
+    // Inna strona pod tym samym adresem mogła wyczyścić pamięć: wtedy uzupełnij ją od nowa.
+    if (!hit && key === './') e.waitUntil(c.addAll(FILES).catch(() => {}));
+    return hit || fetch(e.request);
+  }));
 });

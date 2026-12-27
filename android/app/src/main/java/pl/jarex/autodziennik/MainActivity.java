@@ -1,0 +1,204 @@
+package pl.jarex.autodziennik;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.WindowInsets;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import androidx.core.content.FileProvider;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.Collections;
+import org.json.JSONObject;
+
+/** Okno aplikacji. Ekrany pochodzą ze strony i aktualizują się same; tu są tylko funkcje telefonu: pliki, wysyłanie, schowek. */
+public class MainActivity extends Activity {
+    private static final String ORIGIN = "https://jarex-pl.github.io";
+    private static final String HOME = ORIGIN + "/auto-dziennik/";
+    private static final int PICK = 7;
+    private WebView web;
+    private ValueCallback<Uri[]> picking;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(11, 15, 20));
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(11, 15, 20));
+        root.addView(web);
+        setContentView(root);
+        // Android 15 rysuje pod paskami systemu: odsuwamy treść od pasków i klawiatury.
+        if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((v, in) -> {
+            android.graphics.Insets b = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(b.left, b.top, b.right, b.bottom);
+            return WindowInsets.CONSUMED;
+        });
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setSupportZoom(false);
+        s.setTextZoom(Math.min(s.getTextZoom(), 115));
+        s.setUserAgentString(s.getUserAgentString() + " AutoDziennikAndroid/" + versionCode());
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, false);
+        // Most działa wyłącznie dla naszej strony i tylko w głównym oknie.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+            WebViewCompat.addWebMessageListener(web, "AutoDziennikAndroid", Collections.singleton(ORIGIN), (view, message, origin, mainFrame, reply) -> {
+                String here = view.getUrl();
+                if (!mainFrame || here == null || !here.startsWith(HOME) || message.getData() == null) return;
+                String id = "";
+                boolean ok = false;
+                try {
+                    JSONObject m = new JSONObject(message.getData());
+                    id = m.optString("id");
+                    ok = handle(m);
+                } catch (Exception ignored) { }
+                try { reply.postMessage(new JSONObject().put("id", id).put("ok", ok).toString()); } catch (Exception ignored) { }
+            });
+        web.setWebViewClient(new Client());
+        web.setWebChromeClient(new Chrome());
+        if (state == null || web.restoreState(state) == null) web.loadUrl(target(getIntent()));
+    }
+
+    private long versionCode() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
+    }
+
+    private static boolean ours(Uri u) {
+        return u != null && "https".equals(u.getScheme()) && "jarex-pl.github.io".equals(u.getHost()) && u.getPath() != null
+            && (u.getPath() + "/").startsWith("/auto-dziennik/") && !u.getPath().endsWith(".apk");
+    }
+
+    private static String target(Intent i) {
+        return i != null && ours(i.getData()) ? i.getDataString() : HOME;
+    }
+
+    private boolean handle(JSONObject m) throws Exception {
+        String type = m.getString("type");
+        if (type.equals("copy")) {
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("AutoDziennik", m.getString("data")));
+            return true;
+        }
+        if (type.equals("text")) {
+            startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, m.getString("data")), null));
+            return true;
+        }
+        String name = m.getString("name").replaceAll("[^A-Za-z0-9 ._-]", "_"), mime = m.getString("mime");
+        byte[] data = Base64.decode(m.getString("data"), Base64.DEFAULT);
+        if (type.equals("save") && Build.VERSION.SDK_INT >= 29) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            v.put(MediaStore.Downloads.MIME_TYPE, mime);
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return false;
+            try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(data); }
+            return true;
+        }
+        if (type.equals("save") || type.equals("share")) {
+            File dir = new File(getCacheDir(), "wysylka");
+            File[] old = dir.listFiles();
+            if (old != null) for (File f : old) f.delete();
+            dir.mkdirs();
+            File f = new File(dir, name);
+            try (FileOutputStream o = new FileOutputStream(f)) { o.write(data); }
+            Uri u = FileProvider.getUriForFile(this, "pl.jarex.autodziennik.pliki", f);
+            Intent send = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri(name, u));
+            Intent chooser = Intent.createChooser(send, name);
+            if (mime.equals("application/pdf"))
+                chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) });
+            startActivity(chooser);
+            return true;
+        }
+        return false;
+    }
+
+    private class Client extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            if (ours(r.getUrl())) return false;
+            String scheme = r.getUrl().getScheme();
+            if ("https".equals(scheme) || "mailto".equals(scheme))
+                try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception ignored) { }
+            return true;
+        }
+
+        @Override
+        public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+            if (!r.isForMainFrame()) return;
+            v.loadDataWithBaseURL(null, "<!doctype html><meta name=viewport content='width=device-width'><body style='background:#0b0f14;color:#f4f8fc;font:17px sans-serif;text-align:center;padding:34vh 28px'>"
+                + "<h2>Brak internetu</h2><p style='color:#a4b0bf'>Pierwsze otwarcie wymaga połączenia. Później aplikacja działa też bez internetu.</p>"
+                + "<p><a href='" + HOME + "' style='display:inline-block;margin-top:14px;padding:14px 26px;border-radius:14px;background:#69f1cf;color:#05281f;font-weight:700;text-decoration:none'>Spróbuj ponownie</a></p>", "text/html", "utf-8", HOME);
+        }
+    }
+
+    private class Chrome extends WebChromeClient {
+        @Override
+        public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+            if (picking != null) picking.onReceiveValue(null);
+            picking = cb;
+            boolean image = p.getAcceptTypes().length > 0 && p.getAcceptTypes()[0].startsWith("image");
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(image ? "image/*" : "*/*");
+            try { startActivityForResult(i, PICK); } catch (Exception e) { picking = null; return false; }
+            return true;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != PICK || picking == null) return;
+        picking.onReceiveValue(result == RESULT_OK && data != null && data.getData() != null ? new Uri[] { data.getData() } : null);
+        picking = null;
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (ours(i.getData())) web.loadUrl(i.getDataString());
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("!!(window.autoBack&&window.autoBack())", done -> { if (!"true".equals(done)) moveTaskToBack(true); });
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    protected void onPause() { super.onPause(); web.onPause(); }
+
+    @Override
+    protected void onResume() { super.onResume(); web.onResume(); }
+
+    @Override
+    protected void onDestroy() { web.destroy(); super.onDestroy(); }
+}

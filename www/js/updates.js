@@ -4,7 +4,7 @@ let reg = null, notice = () => {}, reloading = false;
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 
 export const updates = {
-  ready: false, prompt: null,
+  ready: false, prompt: null, apk: 0,
   async start(onReady) {
     notice = onReady;
     addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); updates.prompt = e; });
@@ -21,7 +21,7 @@ export const updates = {
   /** Zwraca 'latest', 'pending' albo 'offline'. */
   async check() {
     let v;
-    try { v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).version; } catch { return 'offline'; }
+    try { const j = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json(); v = j.version; updates.apk = j.apk || 0; } catch { return 'offline'; }
     if (!reg) return newer(v, VERSION) ? 'pending' : 'latest';
     try { await reg.update(); } catch { return 'offline'; }
     if (reg.installing) await new Promise((ok) => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state !== 'installing') ok(); }); setTimeout(ok, 20000); });

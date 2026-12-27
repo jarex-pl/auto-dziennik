@@ -1,11 +1,17 @@
 import * as store from './store.js';
-import { APP_URL } from './config.js';
+import { APP_URL, APK_URL } from './config.js';
 import { VERSION, CHANGELOG } from './version.js';
 import * as backup from './backup.js';
 import { updates } from './updates.js';
 
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const main=$('#main'), dlg=$('#dialog');
+// Most do aplikacji na Androida (APK). W przeglądarce go nie ma.
+const droid=window.AutoDziennikAndroid,droidVersion=Number(/AutoDziennikAndroid\/(\d+)/.exec(navigator.userAgent)?.[1]||0),droidWait=new Map();
+if(droid)droid.onmessage=e=>{const m=JSON.parse(e.data);droidWait.get(m.id)?.(m.ok);droidWait.delete(m.id)};
+const toDroid=m=>new Promise(ok=>{const id=Math.random().toString(36).slice(2);droidWait.set(id,ok);droid.postMessage(JSON.stringify({...m,id}))});
+const base64=async b=>(await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(b)})).split(',')[1];
+window.autoBack=()=>{if(dlg.open){dlg.close();return true}if(signed&&cars.length&&page!=='home'){navigate('home');return true}return false};
 const paths={
  home:'M3 10L12 3 21 10V20Q21 21 20 21H15V14H9V21H4Q3 21 3 20Z',
  book:'M4 5A2 2 0 0 1 6 3H20V21H6A2 2 0 0 1 4 19ZM4 19A2 2 0 0 1 6 17H20M8 8H16M8 12H13',
@@ -59,12 +65,24 @@ let cars=[],wanted=localGet('auto');
 let leaving=false,trash=[],signed=null,ready=false,pendingCode='',idx=0,page='home',ft='all',q='',period='all',histPeriod='all',draftPic,draftY,toastTimer;
 const car=()=>cars[idx], mileage=()=>Math.max(car().km,...car().entries.map(e=>e.km)),kmOf=c=>Math.max(c.km,...c.entries.map(e=>e.km)),sum=arr=>arr.reduce((v,e)=>v+e.cost,0),selected=p=>car().entries.filter(e=>p==='all'||e.date.startsWith(p));
 const sorted=a=>[...a].sort((a,b)=>b.date.localeCompare(a.date)||b.km-a.km||(b.at||0)-(a.at||0));
+// Ramka własnego zdjęcia dopasowuje się do jego proporcji, żeby auto nie było ucięte.
+const ratios=new Map();
+async function fitPhoto(box,pic){
+if(!box||typeof pic!=='string')return;
+if(!ratios.has(pic)){const im=new Image();im.src=pic;try{await im.decode()}catch{return}if(ratios.size>12)ratios.clear();ratios.set(pic,Math.min(2.5,Math.max(1.5,im.naturalWidth/im.naturalHeight)))}
+box.style.setProperty('--ratio',ratios.get(pic))
+}
 function photo(c){
 const custom=typeof c.pic==='string';
 return '<div class="bgpic '+(custom?'own':'')+'">'+(custom?'<img alt="" src="'+esc(c.pic)+'" style="--y:'+c.y+'%">':'<img alt="" class="sprite" src="garaz.png" style="--shift:'+[-.12,-100.68,-201.45][c.pic]+'%">')+'</div>';
 }
-const stars='<svg viewBox="-12 -12 24 24" fill="#ffd21f" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+') translate(0 -9) rotate('+-i*30+')" d="M0-2.7L.8-.8 2.6-.8 1.1.4 1.6 2.3 0 1.2-1.6 2.3-1.1.4-2.6-.8-.8-.8Z"/>').join('')+'</svg>';
-const plate=c=>'<span class="plate"><i>'+stars+'PL</i><b>'+esc(c.plate)+'</b></span>';
+const plates={};
+function plate(c){
+const t=c.plate;return plates[t]??=(()=>{
+const w=Math.round([...t].reduce((a,x)=>a+(x===' '?7:x==='I'||x==='1'?10.5:13),0)),W=w+38,star='M0-1.5L.45-.45 1.45-.45.6.2.9 1.3 0 .65-.9 1.3-.6.2-1.45-.45-.45-.45Z';
+const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' 32" width="'+W*2+'" height="64"><rect x=".75" y=".75" width="'+(W-1.5)+'" height="30.5" rx="4.5" fill="#fbfcfa" stroke="#10151b" stroke-width="1.5"/><path d="M5.2 1.5H20.500V30.500H5.200A3.700 3.700 0 0 1 1.500 26.800V5.200A3.700 3.700 0 0 1 5.200 1.500Z" fill="#003f99"/><g fill="#ffd21f">'+Array.from({length:12},(_,k)=>'<path transform="translate('+(11+5*Math.sin(k*Math.PI/6)).toFixed(2)+' '+(10.5-5*Math.cos(k*Math.PI/6)).toFixed(2)+')" d="'+star+'"/>').join('')+'</g><text x="11" y="27" fill="#fff" font-family="Arial,sans-serif" font-weight="700" font-size="8.500" text-anchor="middle">PL</text><text x="29" y="24" fill="#111" font-family="\'DIN Alternate\',Bahnschrift,\'Roboto Condensed\',Roboto,Arial,sans-serif" font-weight="700" font-size="22" textLength="'+w+'" lengthAdjust="spacingAndGlyphs" xml:space="preserve">'+esc(t)+'</text></svg>';
+return '<img class="plate" alt="'+esc(t)+'" src="data:image/svg+xml,'+encodeURIComponent(svg).replaceAll("'",'%27')+'">'})()
+}
 const badge=(t,clr)=>'<span class="badge" style="--c:'+(clr||types[t][1])+'">'+ic(t,23)+'</span>';
 const btn=(a,html,cl='btn',label='')=>'<button type="button" class="'+cl+'" data-a="'+a+'"'+(label?' aria-label="'+esc(label)+'"':'')+'>'+html+'</button>';
 const addButton=(action='entry',label='Dodaj wpis')=>btn(action,ic('plus',21)+label);
@@ -146,6 +164,7 @@ if(!signed||!cars.length){if(signed)header();main.innerHTML=signed?emptyGarage()
 header();
 const other=page==='book'?history():page==='cost'?costs():page==='car'?heading('Garaż',addButton('editcar','Dodaj auto'))+garage():page==='rem'?heading('Terminy',addButton('remind','Dodaj termin'))+'<div class="panel">'+(reminders().map(reminder).join('')||empty('Tu pojawią się przypomnienia.'))+'</div>':'';
 main.innerHTML=page==='home'?dash():'<div class="content">'+other+'</div>';
+if(page==='home')fitPhoto($('.view'),car().pic);
 if(reset)window.scrollTo(0,0);
 if($('#query'))$('#query').oninput=e=>{q=e.target.value;$('#results').innerHTML=results()};
 if($('.filters .sel'))$('.filters').scrollLeft=Math.max(0,$('.filters .sel').offsetLeft-$('.filters').offsetLeft-65)
@@ -322,7 +341,7 @@ throw Error('size')
 }finally{URL.revokeObjectURL(url)}
 }
 function sample(){
-$('.sample').innerHTML=photo({pic:draftPic,y:draftY});$$('.thumb').forEach((el,i)=>el.classList.toggle('on',i===draftPic));$('#crop').hidden=typeof draftPic!=='string';$('#error').textContent=''
+$('.sample').innerHTML=photo({pic:draftPic,y:draftY});$('.sample').classList.toggle('fit',typeof draftPic==='string');fitPhoto($('.sample'),draftPic);$$('.thumb').forEach((el,i)=>el.classList.toggle('on',i===draftPic));$('#crop').hidden=typeof draftPic!=='string';$('#error').textContent=''
 }
 let pdfLibs;
 const loadingScripts={},script=src=>loadingScripts[src]??=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.append(e)});
@@ -366,6 +385,11 @@ const all=options().data.flatMap(x=>x.entries);$('#count').textContent=plural(al
 }
 /** Zapis pliku: na komputerze od razu, na telefonie z wyborem „Zapisz” lub „Udostępnij”. */
 function deliver(blob,name,title){
+if(droid){
+show(title,'<div class="stack"><p class="note">'+esc(name)+'</p>'+btn('savefile',ic('down',20)+'Zapisz w telefonie')+btn('sharefile',ic('users',20)+'Otwórz lub wyślij','ghost')+'</div>');
+const send=async type=>{const ok=await toDroid({type,name,mime:blob.type,data:await base64(blob)});if(type==='save')notify(ok?'Zapisano w folderze Pobrane':'Nie udało się zapisać pliku');if(ok)dlg.close()};
+$('[data-a=savefile]').onclick=()=>send('save');$('[data-a=sharefile]').onclick=()=>send('share');return
+}
 const file=new File([blob],name,{type:blob.type}),save=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
 let share=false;try{share=matchMedia('(pointer:coarse)').matches&&!!navigator.canShare?.({files:[file]})}catch{}
 if(!share){save();dlg.close();notify(title);return}
@@ -381,7 +405,7 @@ function accountSheet(){
 const u=store.me();if(!u)return;
 show('Konto i ustawienia','<div class="stack">'+btn('rename','<span class="avatar">'+esc(u.name[0].toUpperCase())+'</span><span class="grow"><b>'+esc(u.name)+'</b><small>'+esc(u.email)+'</small></span>'+ic('edit',18),'person w100')+(navigator.onLine?'':'<div class="obs"><b>Brak internetu</b>Możesz normalnie dodawać wpisy. Wyślą się same po powrocie połączenia.</div>')+
 (updates.ready?'<div class="obs"><b>Nowa wersja jest gotowa</b>Aktualizacja nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz'):'')+'<div class="panel">'+
-row('install','phone','Ikona na ekranie telefonu','Instalacja na Androidzie i iPhonie')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Masz wersję '+VERSION)+row('changelog','list','Historia aktualizacji')+row('info','shield','Ochrona danych')+
+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Masz wersję '+VERSION)+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
 row('logoutask','exit','Wyloguj','','#ffc177')+row('delaccount','trash','Usuń konto','','#ff8b89')+'</div></div>')
 }
 function changelogSheet(){
@@ -393,10 +417,10 @@ let q='';try{q=await qrSvg(APP_URL)}catch{}
 show('Kod QR aplikacji','<div class="stack">'+q+'<p class="note center">'+APP_URL.replace('https://','')+'</p><p class="caption">Ten kod się nie zmienia, możesz go wydrukować. Otwiera aplikację, ale nie daje dostępu do Twoich aut.</p>'+btn('copy:app','Kopiuj adres','ghost')+'</div>')
 }
 function installSheet(){
-const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),inApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),inApp=!!droid||matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 const steps=a=>'<ol class="changes">'+a.map(x=>'<li>'+x+'</li>').join('')+'</ol>';
 show('Ikona na ekranie telefonu','<div class="stack">'+(inApp?'<div class="obs"><b>Gotowe</b>Aplikacja jest już zainstalowana na tym urządzeniu.</div>':'')+(updates.prompt?btn('installnow',ic('phone',20)+'Zainstaluj teraz'):'')+
-(ios?['ios','android']:['android','ios']).map(k=>k==='ios'?'<div><h3>iPhone (Safari)</h3>'+steps(['Otwórz stronę w Safari.','Dotknij przycisku Udostępnij (kwadrat ze strzałką).','Wybierz „Do ekranu początkowego”, a potem „Dodaj”.'])+'</div>':'<div><h3>Android (Chrome)</h3>'+steps(['Otwórz menu ⋮ w prawym górnym rogu.','Wybierz „Dodaj do ekranu głównego” lub „Zainstaluj aplikację”.','Potwierdź.'])+'</div>').join('')+btn('account','Gotowe','ghost')+'</div>')
+(ios?['ios','android']:['android','ios']).map(k=>droid?'':k==='ios'?'<div><h3>iPhone (Safari)</h3>'+steps(['Otwórz stronę w Safari.','Dotknij przycisku Udostępnij (kwadrat ze strzałką).','Wybierz „Do ekranu początkowego”, a potem „Dodaj”.'])+'</div>':'<div><h3>Android: aplikacja (APK)</h3>'+steps(['Dotknij przycisku poniżej i pobierz plik.','Otwórz pobrany plik. Jeśli telefon zapyta, zezwól tej przeglądarce na instalowanie aplikacji.','Dotknij „Zainstaluj”, a potem zaloguj się tym samym e-mailem i hasłem.'])+'<a class="btn aslink" href="'+APK_URL+'">'+ic('down',20)+'Pobierz aplikację na Androida</a></div>').join('')+btn('account','Gotowe','ghost')+'</div>')
 }
 function backupSheet(){
 show('Kopia zapasowa','<div class="stack"><p class="caption">Dane są stale zapisywane na serwerze. Kopia do pliku to dodatkowe zabezpieczenie, na przykład przed przypadkowym usunięciem.</p>'+btn('backupsave',ic('down',20)+'Zapisz kopię do pliku')+btn('backupload',ic('backup',20)+'Wczytaj kopię z pliku','ghost')+'</div>')
@@ -446,10 +470,10 @@ try{
 const code=await store.invite(scope==='all'?own.map(x=>x.id):[id]),link=APP_URL+'#dolacz-'+code;let q='';try{q=await qrSvg(link)}catch{}
 if(!mark.isConnected)return;
 show('Zaproś osobę','<div class="stack">'+q+'<div class="code">'+showCode(code)+'</div><p class="caption">Druga osoba skanuje kod aparatem albo wpisuje go w aplikacji („Mam kod wspólnego auta”). Kod działa raz i jest ważny 7 dni.</p>'+btn('sendlink',ic('users',20)+'Wyślij zaproszenie')+btn('share:'+id,'Gotowe','ghost')+'</div>',scope==='all'?'Wszystkie moje auta':c.name);
-$('[data-a=sendlink]').onclick=async()=>{const text='Zapraszam do wspólnego auta w AutoDzienniku. Kod: '+showCode(code);if(navigator.share)navigator.share({title:'AutoDziennik',text,url:link}).catch(()=>{});else copy(text+' '+link)}
+$('[data-a=sendlink]').onclick=async()=>{const text='Zapraszam do wspólnego auta w AutoDzienniku. Kod: '+showCode(code);if(droid)toDroid({type:'text',data:text+' '+link});else if(navigator.share)navigator.share({title:'AutoDziennik',text,url:link}).catch(()=>{});else copy(text+' '+link)}
 }catch(x){if(mark.isConnected){dlg.close();notify(problem(x))}}
 }
-function copy(text){navigator.clipboard.writeText(text).then(()=>notify('Skopiowano')).catch(()=>notify('Nie udało się skopiować'))}
+function copy(text){if(droid)return void toDroid({type:'copy',data:text}).then(()=>notify('Skopiowano'));navigator.clipboard.writeText(text).then(()=>notify('Skopiowano')).catch(()=>notify('Nie udało się skopiować'))}
 function joinForm(code=''){
 form('Wspólne auto',field('Kod od właściciela auta','code',code?showCode(code):'','required maxlength="14" class="upper" autocomplete="off" autocapitalize="characters" placeholder="np. K7MQA-4XPRT"')+'<p class="caption">Kod dostaniesz od osoby, która ma już to auto w swojej aplikacji.</p>',async(d,b)=>{
 const c=d.code.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==10)return error('Kod ma 10 liter i cyfr. Sprawdź, czy jest wpisany w całości.');
@@ -496,6 +520,8 @@ case 'info':protection();break;
 case 'account':accountSheet();break;
 case 'rename':form('Twoje imię',field('Imię','name',store.me().name,'required maxlength="30"'),async d=>{if(!d.name)return error('Podaj imię.');await store.rename(d.name);done('Zapisano imię')},'Zapisz','','');break;
 case 'changelog':changelogSheet();break;
+case 'changepass':show('Zmienić hasło?','<div class="stack"><p class="note">Na adres '+esc(store.me().email)+' wyślemy link do ustawienia nowego hasła. Sprawdź też folder ze spamem.</p><div class="two">'+btn('account','Anuluj','ghost')+btn('changepassok','Wyślij link')+'</div></div>');break;
+case 'changepassok':el.disabled=true;store.resetPassword(store.me().email).then(()=>{dlg.close();notify('Link jest już w drodze')}).catch(e=>{dlg.close();notify(problem(e))});break;
 case 'appqr':appQr();break;
 case 'copy':copy(APP_URL);break;
 case 'install':installSheet();break;
@@ -504,7 +530,7 @@ case 'backup':backupSheet();break;
 case 'backupsave':backupSave();break;
 case 'backupload':backupLoad();break;
 case 'update':updates.apply();break;
-case 'checkupdate':{notify('Sprawdzam…');updates.check().then(v=>{if(updates.ready)accountSheet();else notify(v==='offline'?'Brak połączenia z internetem':v==='pending'?'Pobieram nową wersję, za chwilę będzie gotowa':'Masz najnowszą wersję '+VERSION)});break}
+case 'checkupdate':{notify('Sprawdzam…');updates.check().then(v=>{if(droid&&updates.apk>droidVersion)show('Nowa wersja instalki','<div class="stack"><p class="note">Pobierz nowy plik i zainstaluj go na obecnej aplikacji. Dane i ikona zostaną.</p><a class="btn aslink" href="'+APK_URL+'">Pobierz</a></div>');else if(updates.ready)accountSheet();else notify(v==='offline'?'Brak połączenia z internetem':v==='pending'?'Pobieram nową wersję, za chwilę będzie gotowa':'Masz najnowszą wersję '+VERSION)});break}
 case 'logoutask':logoutAsk();break;
 case 'delaccount':deleteAccountForm();break;
 case 'forgot':forgotForm($('dialog [name=email]')?.value);break;

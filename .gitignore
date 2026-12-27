@@ -2,3 +2,8 @@ node_modules/
 *.log
 .firebase/
 tests/zrzuty/
+out/
+gradle.txt
+android/.gradle/
+android/**/build/
+*.jks

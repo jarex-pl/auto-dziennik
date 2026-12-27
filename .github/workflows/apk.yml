@@ -1,0 +1,45 @@
+name: Instalka Android
+# Buduje niepodpisany plik i sprawdza go na wirtualnym telefonie. Podpis powstaje poza GitHubem, bo klucz nie może leżeć w publicznym repozytorium.
+on:
+  push:
+    branches: [apk-budowa]
+    paths: ['android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Budowanie
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleRelease 2>&1 | tee ../gradle.txt || { grep -E "error:|ERROR|FAILED|What went wrong" -A3 ../gradle.txt | head -30 | sed 's/^/::error::/'; exit 1; }
+          mkdir -p ../out && cp app/build/outputs/apk/release/app-release-unsigned.apk ../out/
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); cp $BT/lib/apksigner.jar ../out/
+          keytool -genkeypair -keystore /tmp/t.jks -storepass testowe -alias t -keyalg RSA -dname CN=test -validity 9 2>/dev/null
+          java -jar ../out/apksigner.jar sign --ks /tmp/t.jks --ks-pass pass:testowe --out /tmp/test.apk ../out/app-release-unsigned.apk
+      - name: Wirtualny telefon
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: bash tools/apk-test.sh
+      - name: Przekaż pliki do podpisu
+        run: |
+          cd out && git init -q && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pliki do podpisu ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/apk-robocze
