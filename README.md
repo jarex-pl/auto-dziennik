@@ -4,6 +4,8 @@ Dziennik samochodu: historia, koszty i terminy, wspólnie na kilku telefonach.
 
 **Aplikacja:** https://jarex-pl.github.io/auto-dziennik/
 
+**Android (APK):** https://github.com/jarex-pl/auto-dziennik/raw/main/www/AutoDziennik.apk
+
 ![Kod QR aplikacji](docs/kod-qr.png)
 
 ## Jak to działa
@@ -11,6 +13,12 @@ Dziennik samochodu: historia, koszty i terminy, wspólnie na kilku telefonach.
 - Dane i logowanie: Firebase, projekt `auto-dziennik-aec75` (Firestore i Authentication).
 - `firestore.rules` – reguły bezpieczeństwa. Po zmianie wklej je w Firebase → Firestore → Rules → Publish.
 - `.github/workflows/wydanie.yml` – po każdej zmianie testuje reguły i całą aplikację. Strona aktualizuje się tylko wtedy, gdy testy przejdą.
+
+## Aplikacja na Androida
+`android/` to małe okno, które wczytuje stronę z `www/`, więc nowe wersje strony pojawiają się w niej same. Nową instalkę wydaje się tylko po zmianie w `android/`:
+1. Zwiększ `APK_VERSION` w `www/js/config.js`.
+2. Wyślij zmiany do gałęzi `apk-budowa`. GitHub zbuduje niepodpisany plik i odłoży go w gałęzi `apk-robocze`.
+3. Podpisz go tym samym kluczem co wcześniej (`apksigner`) i zapisz jako `www/AutoDziennik.apk`. Klucza nie wolno dodawać do repozytorium.
 
 ## Nowa wersja
 1. Dopisz wpis na górze listy w `www/js/version.js` (np. 1.0.1).
