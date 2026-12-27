@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 25 }
       - run: npm ci
       - name: Pliki w repozytorium są zbudowane
         run: npm run build && git diff --exit-code --stat -- www
@@ -24,7 +24,7 @@ jobs:
           set -o pipefail
           npm test 2>&1 | tee wynik.log || { grep -E "::error|not ok|BŁĄD|AssertionError|Error:" wynik.log | head -25 | sed 's/^::error:://; s/^/::error::/'; exit 1; }
       - if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with: { name: zrzuty, path: tests/zrzuty, if-no-files-found: ignore }
   strona:
     needs: testy
