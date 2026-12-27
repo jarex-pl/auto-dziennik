@@ -25,8 +25,9 @@ const URL0 = 'http://127.0.0.1:5000/', problems = [], WAIT = FULL ? 12000 : 2500
 let passed = 0; const failed = [], STOP = true;
 const step = async (name, fn) => { if (STOP && failed.length > 2) return; const t = Date.now(); try { await fn(); passed++; console.log('OK   ' + name + ' (' + (Date.now() - t) + ' ms)'); } catch (e) { failed.push(name); const line = /app\.test\.mjs:\d+:\d+/.exec((e.stack || '').split('\n').filter((l) => !/at Object\.(see|gone|tap|closed)/.test(l)).join('\n'))?.[0]; const seen = await Promise.all(phones.map(async (x) => x.name + ' widzi: ' + (await x.p.evaluate(() => (document.querySelector('#head').innerText + ' / ' + document.querySelector('#main').innerText + ' / OKNO: ' + document.querySelector('#dialog').innerText + ' / ' + document.querySelector('#toast').innerText).replace(/\s+/g, ' ').slice(0, 500)).catch((x) => String(x.message).slice(0, 100))))); console.log('::error::BŁĄD ' + name + ' [' + line + ']: ' + String(e.message).split('\n').slice(0, 4).join(' | ') + ' ## ' + seen.join(' ## ') + ' ## ' + [...new Set(problems)].slice(-4).join(' || '));  for (const x of phones) await x.ctx.setOffline(false); for (const x of phones) { await x.shot('blad-' + failed.length + '-' + x.name); if (await x.p.evaluate(() => document.querySelector('#dialog').open).catch(() => false)) await x.p.evaluate(() => document.querySelector('#dialog').close()); } } };
 const phones = [];
-async function phone(name, url = URL0) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pl-PL', timezoneId: 'Europe/Warsaw', hasTouch: true, reducedMotion: 'reduce', acceptDownloads: true });
+async function phone(name, url = URL0, droid = 0) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pl-PL', timezoneId: 'Europe/Warsaw', hasTouch: true, reducedMotion: 'reduce', acceptDownloads: true, ...(droid ? { userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile AutoDziennikAndroid/' + droid } : {}) });
+  if (droid) await ctx.addInitScript(() => { window.wyslane = []; window.AutoDziennikAndroid = { onmessage: null, postMessage(t) { const m = JSON.parse(t); window.wyslane.push(m); setTimeout(() => this.onmessage({ data: JSON.stringify({ id: m.id, ok: true }) }), 5); } }; });
   const p = await ctx.newPage(); p.setDefaultTimeout(WAIT);
   p.on('pageerror', (e) => problems.push(name + ': ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource|Could not reach|WebChannel/.test(m.text())) problems.push(name + ' konsola: ' + m.text().slice(0, 300)); });
@@ -128,6 +129,21 @@ if (FULL) {
     await a.tap('page:car'); await a.p.locator('#main .gcar', { hasText: 'Auto z kopii' }).locator('button[data-a^="editcar:"]').click(); await a.tapLike('delcar:'); await a.tapLike('delcarok:'); await a.tap('trash'); await a.tapLike('purge:'); await a.tapLike('purgeok:'); await a.closed(); await a.gone('Kosz (');
   });
 }
+await step('aplikacja na Androida: dane widgetów, powiadomienia, otwieranie', async () => {
+  const d = await phone('Droid', URL0, 2), last = () => d.p.evaluate(() => { const m = window.wyslane.filter((x) => x.type === 'sync').at(-1); return m && JSON.parse(m.data); });
+  const until = async (ok) => { for (let i = 0; i < 60; i++) { const x = await last(); if (x && ok(x)) return x; await new Promise((r) => setTimeout(r, 250)); } throw new Error('brak danych: ' + JSON.stringify(await last())?.slice(0, 300)); };
+  await until((x) => x.signed === false && !x.cars.length); await signUp(d, 'Droid', `droid${stamp}@example.com`); await d.see('Twój garaż jest pusty'); await until((x) => x.signed && !x.cars.length);
+  await d.tap('editcar'); await d.set('name', 'Auto Droid'); await d.set('km', '1000'); await d.set('plate', 'QD 11111'); await d.ok(); await d.see('Auto Droid', '.hero');
+  await d.tap('page:rem'); await d.tap('remind'); await d.set('time', '10:30'); await d.set('place', 'Warsztat'); await d.ok(); await d.see('10:30');
+  await d.tap('entry'); await d.tap('type:fuel'); await d.set('cost', '1234,50'); await d.ok(); await d.see('1 234,50 zł');
+  const x = await until((v) => v.cars[0]?.entries.length === 1 && v.cars[0].terms.length === 1 && v.cars[0].alerts.length > 0), c = x.cars[0];
+  assert.equal(c.cost.replaceAll('\u00a0', ' '), '1 234,50 zł'); assert.ok(c.img.length > 5000); assert.equal(c.costs[0].part, 1000); assert.match(c.terms[0].sub, /10:30 · Warsztat/);
+  const visit = await d.p.evaluate((day) => new Date(day + 'T10:30:00').getTime(), c.terms[0].date), hour = c.alerts.find((k) => k.at === visit - 36e5); assert.ok(hour, JSON.stringify(c.alerts)); assert.match(hour.title, /^Za godzinę: Wizyta u mechanika$/); assert.match(hour.text, /Auto Droid \(QD 11111\)/);
+  assert.ok(await d.p.evaluate(() => window.wyslane.some((m) => m.type === 'start')));
+  await d.p.evaluate((k) => window.autoOpen({ go: 'term', car: k.car, id: k.id }), { car: c.id, id: c.terms[0].id }); await d.see('Edytuj termin', '#dialogTitle'); assert.equal(await d.p.evaluate(() => window.autoBack()), true);
+  await d.p.evaluate((k) => window.autoOpen({ go: 'add', car: k, id: '' }), c.id); await d.see('Dodaj wpis', '#dialogTitle'); await d.p.evaluate(() => window.autoBack());
+  await d.tap('account'); await d.see('Widgety na ekranie', '#dialog'); await d.tap('notify'); await d.see('Powiadomienia są włączone', '#dialog'); await d.tap('close');
+});
 await step('aktualizacja bez utraty danych', async () => {
   await a.tap('account'); await a.tap('checkupdate'); await a.see('najnowszą wersję ' + VER, '#toast'); await a.tap('close');
   nextVersion = true; await a.tap('account'); await a.tap('checkupdate'); await a.see('Nowa wersja jest gotowa', '#dialog'); await Promise.all([a.p.waitForEvent('load'), a.tap('update')]);
