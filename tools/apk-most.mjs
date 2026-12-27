@@ -1,0 +1,21 @@
+// Sprawdza na wirtualnym telefonie funkcje APK (zapis pliku, schowek, wybór zdjęcia, przycisk Wstecz) przez podgląd WebView wersji testowej.
+import { execSync } from 'node:child_process';
+const sh = (c) => execSync('adb ' + c).toString().trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const pid = sh('shell pidof pl.jarex.autodziennik'); sh(`forward tcp:9333 localabstract:webview_devtools_remote_${pid}`);
+const page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((x) => x.url.includes('auto-dziennik'));
+const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+let n = 0; const waiting = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); };
+const js = (expression, userGesture = true) => new Promise((ok) => { const id = ++n; waiting.set(id, (m) => ok(m.result?.exceptionDetails ? 'WYJĄTEK ' + JSON.stringify(m.result.exceptionDetails).slice(0, 300) : m.result?.result?.value)); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true, userGesture } })); });
+const send = (m) => js(`new Promise(ok=>{const p=AutoDziennikAndroid.onmessage;AutoDziennikAndroid.onmessage=e=>{AutoDziennikAndroid.onmessage=p;ok(e.data)};AutoDziennikAndroid.postMessage(JSON.stringify(${JSON.stringify(m)}));setTimeout(()=>ok('brak odpowiedzi'),9000)})`);
+const out = {};
+out.przegladarka = await js('navigator.userAgent.slice(-60)'); out.wersja = await js("fetch('version.json').then(r=>r.text())");
+out.zapis = await send({ id: 'a', type: 'save', name: 'Raport-test.pdf', mime: 'application/pdf', data: Buffer.from('%PDF-1.4 test '.repeat(20000)).toString('base64') });
+out.plik = sh('shell ls -l /sdcard/Download');
+out.schowek = await send({ id: 'b', type: 'copy', data: 'test' });
+out.nieznane = await send({ id: 'c', type: 'inne' });
+out.wsteczZOknem = await js("document.querySelector('[data-a=login]').click(),String([document.querySelector('#dialog').open,autoBack(),document.querySelector('#dialog').open])");
+await js("(()=>{const i=document.createElement('input');i.type='file';i.accept='image/jpeg,image/png';document.body.append(i);i.click()})()"); await wait(4000);
+out.oknoWyboru = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity|ResumedActivity/.test(l))?.trim(); sh('shell input keyevent 4'); await wait(1500);
+out.wyslij = await send({ id: 'd', type: 'share', name: 'Raport-test.pdf', mime: 'application/pdf', data: 'JVBERi0xLjQ=' }); await wait(2500);
+out.oknoWysylania = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity|ResumedActivity/.test(l))?.trim();
+console.log(JSON.stringify(out, null, 1)); process.exit(0);

@@ -15,13 +15,15 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
       - name: Budowanie
         working-directory: android
         run: |
           set -o pipefail
-          gradle --no-daemon assembleRelease 2>&1 | tee ../gradle.txt || { grep -E "error:|ERROR|FAILED|What went wrong" -A3 ../gradle.txt | head -30 | sed 's/^/::error::/'; exit 1; }
+          gradle --no-daemon assembleRelease assembleDebug 2>&1 | tee ../gradle.txt || { grep -E "error:|ERROR|FAILED|What went wrong" -A3 ../gradle.txt | head -30 | sed 's/^/::error::/'; exit 1; }
           mkdir -p ../out && cp app/build/outputs/apk/release/app-release-unsigned.apk ../out/
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); cp $BT/lib/apksigner.jar ../out/
           keytool -genkeypair -keystore /tmp/t.jks -storepass testowe -alias t -keyalg RSA -dname CN=test -validity 9 2>/dev/null
