@@ -6,6 +6,8 @@ import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -38,6 +40,8 @@ public class MainActivity extends Activity {
     private static final int PICK = 7;
     private WebView web;
     private ValueCallback<Uri[]> picking;
+    private boolean failed;
+    private ConnectivityManager.NetworkCallback watch;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -81,6 +85,17 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         if (state == null || web.restoreState(state) == null) web.loadUrl(target(getIntent()));
+        // Gdy pierwsze otwarcie trafi na brak internetu, spróbuj sam po powrocie sieci.
+        watch = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network n) { web.postDelayed(MainActivity.this::retry, 1500); }
+        };
+        try { getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(watch); } catch (Exception e) { watch = null; }
+    }
+
+    private void retry() {
+        if (!failed || isDestroyed()) return;
+        failed = false;
+        web.loadUrl(target(getIntent()));
     }
 
     private long versionCode() {
@@ -150,6 +165,8 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (!r.isForMainFrame()) return;
+            failed = true;
+            v.postDelayed(MainActivity.this::retry, 8000);
             v.loadDataWithBaseURL(null, "<!doctype html><meta name=viewport content='width=device-width'><body style='background:#0b0f14;color:#f4f8fc;font:17px sans-serif;text-align:center;padding:34vh 28px'>"
                 + "<h2>Brak internetu</h2><p style='color:#a4b0bf'>Pierwsze otwarcie wymaga połączenia. Później aplikacja działa też bez internetu.</p>"
                 + "<p><a href='" + HOME + "' style='display:inline-block;margin-top:14px;padding:14px 26px;border-radius:14px;background:#69f1cf;color:#05281f;font-weight:700;text-decoration:none'>Spróbuj ponownie</a></p>", "text/html", "utf-8", HOME);
@@ -200,5 +217,9 @@ public class MainActivity extends Activity {
     protected void onResume() { super.onResume(); web.onResume(); }
 
     @Override
-    protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    protected void onDestroy() {
+        if (watch != null) getSystemService(ConnectivityManager.class).unregisterNetworkCallback(watch);
+        web.destroy();
+        super.onDestroy();
+    }
 }
