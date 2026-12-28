@@ -1,5 +1,5 @@
 // Plik tworzony przez `npm run build`. Nie edytuj ręcznie.
-const CACHE = 'autodziennik-1.6.0-3371a6746d';
+const CACHE = 'autodziennik-1.6.0-9ee2139039';
 // Plik i jego odcisk. Przy aktualizacji pobierają się tylko pliki, które naprawdę się zmieniły.
 const HASHES = {
  "./": "sha256-W6jknm91sIBx2gyfEzCR2Q0gQ68unK2nqXAIpcAnIv0=",
@@ -24,7 +24,7 @@ const HASHES = {
  "lib/qr.js": "sha256-eeyG+ChWAFsciHkFz8z8++w4Icphx/1alS+qX3ePeRw=",
  "lib/report.js": "sha256-E7PdggslQoihlCdZEhf/wYschTpLzvZics10JJmEdko=",
  "manifest.webmanifest": "sha256-Yh0kSOTJY9BVWVvPw/FyiUmmI2ZtKUmNbWKzUOBbkyM=",
- "styles.css": "sha256-pVEpEmdCvrbmhefJ8AGhMVYMF6yE+7PQPv399f7Z94A=",
+ "styles.css": "sha256-54nXoW8nmHs2Wth/W/ifk85m88MySMmUlV8sj+/XKfI=",
  "vendor/firebase.js": "sha256-ezR2TyFM/BSvIaWoI7f3Ld8ltUSHBtbHFN2er/7Mi50="
 };
 const FILES = Object.keys(HASHES), LIST = './__spis';
