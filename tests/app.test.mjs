@@ -5,6 +5,7 @@ import { join, extname, normalize } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { startAi } from './ai-serwer.mjs';
 
 const FULL = process.env.BEZ_BAZY !== '1'; // BEZ_BAZY=1: sam interfejs, gdy emulator Firestore jest niedostępny
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -13,10 +14,11 @@ let nextVersion = false;
 let served = [];
 const content = (p) => {
   let body = readFileSync(join('www', p));
-  if (p === '/index.html') body = body.toString().replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080");
+  if (p === '/index.html') body = body.toString().replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080 https://ai.test");
+  if (p === '/js/config.js') body = body.toString().replace(/AI_URL = "[^"]*"/, 'AI_URL = "https://ai.test"');
   if (nextVersion && /(sw|js\/version)\.js$|version\.json$/.test(p)) body = body.toString().replaceAll(VER, '9.9.9');
   // Odciski w sw.js muszą pasować do plików zmienionych na potrzeby testu.
-  if (p === '/sw.js') for (const [k, f] of [['./', '/index.html'], ['js/version.js', '/js/version.js']]) body = body.toString().replace(new RegExp('"' + k.replaceAll('.', '\\.') + '": "[^"]+"'), () => `"${k}": "sha256-${createHash('sha256').update(content(f)).digest('base64')}"`);
+  if (p === '/sw.js') for (const [k, f] of [['./', '/index.html'], ['js/version.js', '/js/version.js'], ['js/config.js', '/js/config.js']]) body = body.toString().replace(new RegExp('"' + k.replaceAll('.', '\\.') + '": "[^"]+"'), () => `"${k}": "sha256-${createHash('sha256').update(content(f)).digest('base64')}"`);
   return body;
 };
 http.createServer((q, s) => {
@@ -177,25 +179,13 @@ await step('aplikacja na Androida: dane widgetów, powiadomienia, otwieranie', a
   await d.p.evaluate((k) => window.autoOpen({ go: 'add', car: k, id: '' }), c.id); await d.see('Dodaj wpis', '#dialogTitle'); await d.p.evaluate(() => window.autoBack());
   await d.tap('account'); await d.see('Widgety na ekranie', '#dialog'); await d.tap('notify'); await d.see('Powiadomienia są włączone', '#dialog'); await d.tap('close');
 });
-await step('co to jest: zdjęcie, zaznaczenie, odpowiedź, zapis i błędy', async () => {
-  const s = await phone('Skan'), sent = []; let mode = 'zly';
-  await s.ctx.route('https://generativelanguage.googleapis.com/**', async (r) => {
-    const q = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json = (status, body) => r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
-    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
-    sent.push({ url: q.url(), key: q.headers()['x-goog-api-key'], body: q.postDataJSON() });
-    if (mode === 'zly') return json(400, { error: { message: 'API key not valid. Please pass a valid API key.' } });
-    if (q.method() === 'GET') return json(200, { name: 'models/x' });
-    if (mode === 'limit') return json(429, { error: { message: 'Quota exceeded' } });
-    const first = q.url().includes('3.5-flash-lite');
-    if (mode === 'wycofany' && first) return json(404, { error: { message: 'not found' } });
-    if (mode === 'milczy' && first) return;
-    if (mode === 'przeciazony') return json(503, { error: { message: 'overloaded' } });
-    if (mode === 'stare-pole' && q.postDataJSON().generationConfig) return json(400, { error: { message: 'Unknown name thinkingLevel' } });
-    if (mode === 'wolno') return; // odpowiedź nigdy nie przychodzi
-    const full = '```json\n' + JSON.stringify({ nazwa: 'Kontrolka ciśnienia oleju', co_to: 'Ostrzega o zbyt niskim ciśnieniu <b>oleju</b>.', pilnosc: 'stop', jazda: 'Nie jedź dalej.', przyczyny: ['Niski poziom oleju: ubytek', { nazwa: 'Czujnik', opis: 'uszkodzony' }], co_zrobic: ['Wyłącz silnik'], dla_tego_modelu: 'W tym silniku sprawdź czujnik.', pewnosc: 'wysoka', lepsze_zdjecie: '' }) + '\n```', cuts = [0, 40, 41, 200, full.length], sse = (parts) => 'data: ' + JSON.stringify({ candidates: [{ content: { parts } }] }) + '\r\n\r\n';
-    return r.fulfill({ status: 200, headers: cors, contentType: 'text/event-stream', body: sse([{ text: 'myślę {', thought: true }]) + cuts.slice(1).map((c, n) => sse([{ text: full.slice(cuts[n], c) }])).join('') });
-  });
-  await signUp(s, 'Skan', `skan${stamp}@example.com`); await s.see('Twój garaż jest pusty');
+const CZESC = { nazwa: 'Kontrolka ciśnienia oleju', co_to: 'Ostrzega o zbyt niskim ciśnieniu <b>oleju</b>.', pilnosc: 'stop', jazda: 'Nie jedź dalej.', przyczyny: ['Niski poziom oleju: ubytek', { nazwa: 'Czujnik', opis: 'uszkodzony' }], co_zrobic: ['Wyłącz silnik'], dla_tego_modelu: 'W tym silniku sprawdź czujnik.', pewnosc: 'wysoka', lepsze_zdjecie: '' };
+const DOKUMENT = { czytelnosc: 'dobra', rodzaj: 'fuel', tytul: 'Tankowanie Pb95', data: plus(-2), kwota: 254.3, przebieg: 1500, litry: 41.25, wazne_do: '', opis: 'Stacja testowa', brakuje: [], pewnosc: 'wysoka' };
+const ai = await startAi(`skan${stamp}@example.com`), LITE = 'gemini-3.5-flash-lite', F8 = 'gemini-3.8-flash';
+await step('co to jest: zdjęcie, zaznaczenie, odpowiedź z serwera, pamięć i zapis', async () => {
+  const s = await phone('Skan'); await ai.connect(s.ctx); ai.reply = () => CZESC;
+  await s.p.evaluate(() => localStorage.setItem('autodziennik.ai', 'dawny-klucz')); await s.p.reload();
+  await signUp(s, 'Skan', `skan${stamp}@example.com`); await s.see('Twój garaż jest pusty'); assert.equal(await s.p.evaluate(() => localStorage.getItem('autodziennik.ai')), null);
   await s.tap('editcar'); await s.set('name', 'Auto Skan'); await s.set('engine', '3.0 TDI'); await s.set('km', '1000'); await s.set('plate', 'QS 22222'); await s.ok(); await s.see('Auto Skan', '.hero');
   await s.tapLike('scan:'); await s.see('Zrób zdjęcie', '#dialog'); assert.equal(await s.p.getAttribute('#shot', 'capture'), 'environment');
   await s.p.setInputFiles('#gallery', 'tools/probka.jpg'); await s.see('Zaznacz, o co pytasz', '#dialogTitle'); await s.p.waitForFunction(() => document.querySelector('.scanpic img').naturalWidth > 0);
@@ -207,16 +197,32 @@ await step('co to jest: zdjęcie, zaznaczenie, odpowiedź, zapis i błędy', asy
   await drag([.8 + m1[2] / 100 * .707, .7 + m1[3] / 100 * .707], [.95, .95]); const m2 = await mark(); near(m2, [80, 70]); assert.ok(m2[2] > m1[2] * 1.5, 'kropka zmienia rozmiar ' + m2);
   await drag([.8, .7], [1, 1.6]); near(await mark(), [100, 100]); await drag([.2, .3], [.5, .6]); near(await mark(), [35, 45, 15, 15]); // zakreślenie nowego miejsca
   await s.tap('nomark'); assert.equal(await s.p.locator('.scanpic ellipse').count(), 0); await s.tap('nomark'); near(await mark(), [50, 50]);
-  await s.set('uwagi', 'świeci po odpaleniu'); await s.shot('skan-zaznacz'); await s.tap('next'); await s.see('Gdzie zadać pytanie?', '#dialogTitle'); for (const n of ['ChatGPT', 'Gemini', 'Copilot', 'Google', 'Free tier']) await s.see(n, '#dialog'); await s.shot('skan-wybor'); assert.equal(sent.length, 0);
-  await s.tap('here'); await s.see('Rozpoznawanie ze zdjęcia', '#dialogTitle'); await s.set('klucz', 'krotki'); await s.ok(); await s.see('nie wygląda na klucz', '#dialog'); assert.ok(await s.p.evaluate(() => document.querySelector('#error').getBoundingClientRect().bottom <= document.querySelector('.savebar').getBoundingClientRect().top + 12), 'błąd widoczny nad przyciskiem'); await s.set('klucz', 'TEST-klucz-1234567890-abcdef'); await s.shot('skan-klucz'); await s.ok(); await s.see('Google odrzucił ten klucz', '#dialog');
-  mode = 'ok'; await s.ok(); await s.see('Gdzie zadać pytanie?', '#dialogTitle'); await s.see('Sprawdź tutaj', '#dialog'); await s.tap('back'); assert.equal(await s.p.inputValue('#dialog [name=uwagi]'), 'świeci po odpaleniu'); assert.equal(await s.p.locator('.scanpic ellipse').count(), 1); await s.tap('next');
-  mode = 'limit'; await s.tap('here'); await s.see('Limit zapytań', '#dialog'); await s.see('3.5-flash-lite: 429', '#dialog'); mode = 'przeciazony'; await s.tap('retry'); await s.see('jest teraz przeciążony', '#dialog'); mode = 'wolno'; await s.tap('here'); await s.see('Sprawdzam', '#dialogTitle'); await s.tap('stop'); await s.see('Gdzie zadać pytanie?', '#dialogTitle');
-  mode = 'wycofany'; sent.length = 0; await s.tap('here'); await s.see('Kontrolka ciśnienia oleju', '#dialogTitle'); await s.see('<b>oleju</b>', '#dialog'); await s.see('Zatrzymaj się', '#dialog'); await s.see('Czujnik: uszkodzony', '#dialog'); await s.shot('skan-wynik');
-  await s.tap('back'); await s.tap('next'); mode = 'milczy'; sent.length = 0; const t0 = Date.now(); await s.tap('here'); await s.see('Kontrolka ciśnienia oleju', '#dialogTitle'); assert.ok(Date.now() - t0 < 12000, 'zapasowy model ' + (Date.now() - t0) + ' ms'); assert.equal(sent.length, 2); assert.match(sent[0].url, /3\.5-flash-lite:stream/);
-  await s.tap('back'); await s.tap('next'); mode = 'stare-pole'; sent.length = 0; await s.tap('here'); await s.see('Kontrolka ciśnienia oleju', '#dialogTitle');
-  assert.equal(sent.length, 2); const parts = sent[1].body.contents[0].parts; assert.equal(parts.length, 3); assert.match(parts[0].text, /Auto Skan/); assert.match(parts[0].text, /3\.0 TDI/); assert.ok(!/22222/.test(parts[0].text)); const kb = JSON.stringify(sent[1].body).length / 1024; assert.ok(kb < 900, 'zapytanie ' + kb + ' KB'); console.log('     zapytanie: ' + Math.round(kb) + ' KB');
+  await s.set('uwagi', 'świeci po odpaleniu'); await s.shot('skan-zaznacz'); await s.tap('next'); await s.see('Gdzie zadać pytanie?', '#dialogTitle'); for (const n of ['Sprawdź tutaj', 'ChatGPT', 'Gemini', 'Copilot', 'Google']) await s.see(n, '#dialog'); await s.shot('skan-wybor'); assert.equal(ai.asked.length, 0);
+  // przeciążony model: serwer sam przechodzi do następnego
+  ai.reply = (m) => (m === LITE ? 503 : CZESC); await s.tap('here'); await s.see('Kontrolka ciśnienia oleju', '#dialogTitle'); await s.see('<b>oleju</b>', '#dialog'); await s.see('Zatrzymaj się', '#dialog'); await s.see('Czujnik: uszkodzony', '#dialog'); await s.see('Model: Gemini 3.1 Flash Lite', '#dialog'); await s.shot('skan-wynik');
+  assert.equal(ai.asked.length, 2); const parts = ai.asked[1].body.contents[0].parts; assert.equal(parts.length, 3); assert.match(parts[0].text, /Auto Skan/); assert.match(parts[0].text, /3\.0 TDI/); assert.match(parts[0].text, /świeci po odpaleniu/); assert.ok(!/22222/.test(parts[0].text));
+  // to samo pytanie drugi raz: z pamięci
+  await s.tap('back'); await s.tap('next'); await s.tap('here'); await s.see('Wynik z pamięci', '#dialog'); assert.equal(ai.asked.length, 2);
+  ai.reply = () => CZESC; await s.tap('exact'); await s.see('Model: Gemini 3.8 Flash', '#dialog'); assert.equal(ai.asked.at(-1).model, F8);
+  await s.tap('back'); await s.set('uwagi', 'inne'); await s.tap('next'); ai.offline = true; await s.tap('here'); await s.see('Brak połączenia z serwerem', '#dialog'); ai.offline = false; ai.reply = () => 400; await s.tap('retry'); await s.see('Google nie przyjął tego zdjęcia', '#dialog'); ai.reply = () => CZESC; await s.tap('retry'); await s.see('Kontrolka ciśnienia oleju', '#dialogTitle');
   await s.tap('keep'); await s.see('Dodaj wpis', '#dialogTitle'); assert.equal(await s.p.inputValue('#dialog [name=title]'), 'Kontrolka ciśnienia oleju'); await s.ok(); await s.see('Kontrolka ciśnienia oleju');
-  await s.tap('account'); await s.see('Odpowiedzi w aplikacji są włączone', '#dialog'); await s.tap('aikey'); await s.see('Czy to jest płatne?', '#dialog'); await s.tap('forget'); await s.closed(); assert.equal(await s.p.evaluate(() => localStorage.getItem('autodziennik.ai')), null);
+  // dokument: z formularza wpisu do gotowego wpisu, nieczytelny poprawia dokładny model
+  ai.asked.length = 0; ai.reply = (m) => (m === F8 ? DOKUMENT : { ...DOKUMENT, czytelnosc: 'slaba', kwota: 0 }); await s.tap('entryask'); await s.tap('scandoc'); await s.see('Odczytaj dokument', '#dialogTitle'); await s.p.setInputFiles('#gallery', 'tools/probka.jpg'); await s.tap('read'); await s.see('Tankowanie Pb95', '#dialogTitle'); await s.see('254,30 zł', '#dialog'); await s.shot('skan-dokument'); assert.equal(ai.asked.map((x) => x.model).join().replace('gemini-3.1-flash-lite', LITE), LITE + ',' + F8);
+  await s.tap('keep'); await s.see('Dodaj wpis', '#dialogTitle'); assert.deepEqual(await s.p.evaluate(() => { const f = document.querySelector('#dialog form').elements; return [f.t.value, f.title.value, f.date.value, f.cost.value, f.l.value, f.km.value.replace(/\s/g, '')]; }), ['fuel', 'Tankowanie Pb95', plus(-2), '254,30', '41,25', '1500']); await s.ok(); await s.see('254,30 zł');
+});
+await step('panel AI: ustawienia administratora obowiązują wszystkich, inni ich nie zmienią', async () => {
+  const s = phones.find((x) => x.name === 'Skan'), o = await phone('Inna'); await ai.connect(o.ctx); await signUp(o, 'Inna', `inna${stamp}@example.com`); await o.see('Twój garaż jest pusty');
+  await o.tap('editcar'); await o.set('name', 'Auto Inne'); await o.set('km', '10'); await o.ok(); await o.see('Auto Inne', '.hero'); await o.tap('account'); await o.tap('aikey'); await o.see('Brak dostępu', '#dialog'); assert.equal(await o.p.locator('.aipanel').count(), 0); await o.tap('close');
+  await s.tap('account'); await s.tap('aikey'); await s.see('Serwer działa', '#dialog'); for (const t of ['szacunkowe', 'Gemini 3.5 Flash Lite', 'Gemini 2.5 Flash Lite', 'Historia błędów', '3.5 Flash Lite · 503']) await s.see(t, '#dialog'); assert.equal(await s.p.locator('.aimodel').count(), 5); await s.shot('ai-panel');
+  await s.tap('test'); await s.see('Klucz działa.', '#dialog'); ai.reply = () => 'działa'; await s.tap('try-1'); await s.see('działa, ', '#testout');
+  const names = () => s.p.locator('.aimodel .grow b').allInnerTexts(); await s.tap('down-0'); await s.p.waitForFunction(() => document.querySelector('.aimodel .grow b').innerText.includes('3.1')); assert.match((await names())[1], /3\.5/);
+  await s.tap('limits-0'); await s.p.fill('[data-set="rpd:gemini-3.1-flash-lite"]', '1'); await s.p.locator('[data-set="rpd:gemini-3.1-flash-lite"]').blur(); await s.see('/ 1', '.aimodel'); await s.see('Limit doby', '.aimodel');
+  await s.p.locator('[data-model="gemini-2.5-flash-lite"]').click(); await s.see('Wyłączony', '#dialog'); await s.tap('access-wszyscy'); await s.see('Pytań na osobę dziennie', '#dialog');
+  await s.p.locator('.aipanel section').nth(3).scrollIntoViewIfNeeded(); await s.shot('ai-panel-2');
+  // druga osoba od razu działa na nowych ustawieniach: pierwszy model ma już wyczerpany limit
+  await o.p.reload(); await o.see('Auto Inne', '.hero'); ai.asked.length = 0; ai.reply = () => CZESC; await o.tapLike('scan:'); await o.p.setInputFiles('#gallery', 'tools/probka.jpg'); await o.tap('next'); await o.tap('here'); await o.see('Kontrolka ciśnienia oleju', '#dialogTitle'); assert.deepEqual(ai.asked.map((x) => x.model), [LITE]);
+  await s.tap('close'); await s.tap('account'); await s.tap('aikey'); await s.see(`inna${stamp}@example.com · dziś 1`, '#dialog'); await s.p.locator('#dialog .person', { hasText: 'Inna' }).locator('button').click(); await s.see('Odblokuj', '#dialog'); await o.tap('exact'); await o.see('Administrator nie włączył', '#dialog');
+  await s.tap('close'); await o.ctx.close(); phones.splice(phones.indexOf(o), 1);
 });
 await step('co to jest: aparat i wysyłka do innej aplikacji na Androidzie', async () => {
   for (const [v, camera] of [[3, 0], [5, 1]]) {

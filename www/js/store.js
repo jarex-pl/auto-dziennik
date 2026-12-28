@@ -41,6 +41,8 @@ const photoRef = (id) => fb.doc(db, 'cars', id, 'media', 'photo');
 const live = new Map(); // id auta -> { data, entries, terms, photo, stop }
 let stopCars = null, loaded = false, handlers = {}, timer = 0;
 
+/** Dowód zalogowania dla serwera AI (ważny godzinę, odnawia się sam). */
+export const token = () => auth.currentUser.getIdToken();
 export const me = () => auth.currentUser && { uid: auth.currentUser.uid, name: auth.currentUser.displayName || 'Ja', email: auth.currentUser.email };
 
 export function start(h) {

@@ -13,3 +13,6 @@ export const APP_URL = "https://jarex-pl.github.io/auto-dziennik/";
 export const APK_URL = "https://github.com/jarex-pl/auto-dziennik/raw/main/www/AutoDziennik-instalka-5.apk";
 // Numer najnowszej instalki (versionCode). Zwiększ tylko wtedy, gdy zmienia się folder android/.
 export const APK_VERSION = 5;
+// Adres serwera AI (Cloudflare). To nie jest tajemnica: klucz Google zna tylko serwer. Pusty = funkcja ukryta.
+// Ten sam adres musi być w www/index.html, w polityce connect-src (pilnuje tego npm run build).
+export const AI_URL = "";

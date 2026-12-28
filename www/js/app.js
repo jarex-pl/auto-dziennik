@@ -1,5 +1,5 @@
 import * as store from './store.js';
-import { APP_URL, APK_URL, APK_VERSION } from './config.js';
+import { APP_URL, APK_URL, APK_VERSION,AI_URL} from './config.js';
 import { VERSION, CHANGELOG } from './version.js';
 import * as backup from './backup.js';
 import { updates } from './updates.js';
@@ -316,9 +316,9 @@ const d=new Date(date+'T12:00:00');d.setFullYear(d.getFullYear()+1);if(t==='shie
 }
 function entryForm(id,pre=null){
 id||=null;const old=car().entries.find(e=>e.id===id), t=old?.t||pre?.t||'wrench';
-form(old?'Edytuj wpis':'Dodaj wpis',picks(t)+field('Nazwa wpisu','title',old?.title||pre?.title||types[t][2])+
-two(field('<span id="dateLabel">'+(dateLabel[t]||'Data')+'</span>','date',old?.date||today,'type="date" min="1900-01-01" max="2200-01-01" required'),field('Przebieg (km)','km',old?.km?loc(old.km):'','inputmode="numeric" data-num="int" maxlength="9" placeholder="Opcjonalnie"'))+'<p class="caption tight" id="kmInfo">Teraz auto ma '+loc(mileage())+' km. Wyższa liczba we wpisie zaktualizuje licznik.</p><div class="obs" id="planBox" hidden><b>To plan na przyszłość</b>Zapiszemy go w Terminach i przypomnimy. Po wizycie jednym dotknięciem zrobisz z niego wpis.'+field('Godzina','planTime','10:00','type="time"')+'</div>'+
-'<div class="two">'+field('Koszt (zł)','cost',old?loc(old.cost/100,2):pre?.cost??'',decimal+' placeholder="0,00" required')+'<div id="litres" '+(t==='fuel'?'':'hidden')+'>'+field('Ilość (l)','l',old?.l?String(old.l).replace('.',','):'',decimal+' placeholder="Opcjonalnie"')+'</div><div id="untilBox" '+(untilTypes.includes(t)?'':'hidden')+'>'+field('Ważne do','until',old?.until||'','type="date" min="1900-01-01" max="2200-01-01"')+'</div></div>'+
+form(old?'Edytuj wpis':'Dodaj wpis',(AI_URL&&!old&&!pre?btn('scandoc',ic('scan',20)+'Wypełnij ze zdjęcia dokumentu','ghost'):'')+picks(t)+field('Nazwa wpisu','title',old?.title||pre?.title||types[t][2])+
+two(field('<span id="dateLabel">'+(dateLabel[t]||'Data')+'</span>','date',old?.date||(pre?.date<=today?pre.date:'')||today,'type="date" min="1900-01-01" max="2200-01-01" required'),field('Przebieg (km)','km',old?.km?loc(old.km):pre?.km||'','inputmode="numeric" data-num="int" maxlength="9" placeholder="Opcjonalnie"'))+'<p class="caption tight" id="kmInfo">Teraz auto ma '+loc(mileage())+' km. Wyższa liczba we wpisie zaktualizuje licznik.</p><div class="obs" id="planBox" hidden><b>To plan na przyszłość</b>Zapiszemy go w Terminach i przypomnimy. Po wizycie jednym dotknięciem zrobisz z niego wpis.'+field('Godzina','planTime','10:00','type="time"')+'</div>'+
+'<div class="two">'+field('Koszt (zł)','cost',old?loc(old.cost/100,2):pre?.cost??'',decimal+' placeholder="0,00" required')+'<div id="litres" '+(t==='fuel'?'':'hidden')+'>'+field('Ilość (l)','l',old?.l?String(old.l).replace('.',','):pre?.l||'',decimal+' placeholder="Opcjonalnie"')+'</div><div id="untilBox" '+(untilTypes.includes(t)?'':'hidden')+'>'+field('Ważne do','until',old?.until||pre?.until||'','type="date" min="1900-01-01" max="2200-01-01"')+'</div></div>'+
 '<div class="oilbox" id="oilBox" hidden><label class="check"><input type="checkbox" name="oilOn" '+(!old||old.next?'checked':'')+'>Przypomnij o kolejnej wymianie</label><div id="oilFields">'+two(field('Za ile miesięcy','oilM',old?.next?(old.next.m||''):car().oil?.m??12,'inputmode="numeric" data-num="int" maxlength="3"'),field('Za ile km','oilKm',old?.next?(old.next.km?loc(old.next.km):''):loc(car().oil?.km??10000),'inputmode="numeric" data-num="int" maxlength="7"'))+'<p class="caption" id="oilInfo"></p></div></div>'+
 btn('bell',ic('bell',20)+'<span id="bellText">Ustaw przypomnienie</span>','ghost bellbtn')+'<label class="field">Notatka<textarea name="note" placeholder="Warsztat, części lub dodatkowe informacje" maxlength="800">'+esc(old?.note??pre?.note)+'</textarea></label>'+(old&&car().people.length>1?'<p class="caption">Dodane przez: '+esc(isMe(old.by)?'Ciebie':personName(old.by))+'</p>':''),d=>{
 if(!d.title)return error('Uzupełnij nazwę wpisu.');
@@ -344,7 +344,7 @@ if(bellSet){const m=c.rem.find(k=>k.src==='w:'+row.id);c.rem=c.rem.filter(k=>k!=
 if(bellSet&&bell?.notify.length)askNotify();
 if(!old){page='book';ft='all';q='';histPeriod='all'}done('Zapisano wpis',!old)
 },old?'Zapisz zmiany':'Zapisz wpis',old?'delete:entries:'+id:'');
-const f=$('dialog form').elements,linked=old&&car().rem.find(k=>k.src==='w:'+old.id);let auto=!old?.until,bell=linked?{date:linked.date,time:linked.time||'',notify:notifyOf(linked)}:null,bellSet=false;
+const f=$('dialog form').elements,linked=old&&car().rem.find(k=>k.src==='w:'+old.id);let auto=!old?.until&&!pre?.until,bell=linked?{date:linked.date,time:linked.time||'',notify:notifyOf(linked)}:null,bellSet=false;
 const plan=()=>{
 const p=!old&&f.date.value>today;$('#planBox').hidden=!p;$('#kmInfo').hidden=p;f.cost.required=!p;f.km.disabled=p;$('dialog form [type=submit]').textContent=p?'Zaplanuj':old?'Zapisz zmiany':'Zapisz wpis';
 const e=p?{date:f.date.value,time:f.planTime.value,notify:bell?.notify??defaultNotify({time:1})}:bell;
@@ -482,8 +482,9 @@ const own=typeof draftPic==='string';$('.sample').innerHTML=photo({pic:own&&draf
 }
 /** Rozpoznawanie ze zdjęcia: osobny plik, wczytywany dopiero przy pierwszym użyciu. */
 const scanModule=()=>import('./scan.js');
-const scanTools=c=>({show,btn,row,ic,esc,notify,dlg,$,droid,droidVersion,toDroid,km:c?kmOf(c):0,getKey:()=>localGet('ai'),setKey:v=>localSet('ai',v),save:pre=>{if(!byId(c.id))return error('To auto nie jest już dostępne.');select(c.id);entryForm(null,pre)}});
-function scan(id){const c=byId(id)||car();scanModule().then(m=>m.openScan(scanTools(c),c)).catch(()=>notify('Nie udało się otworzyć. Spróbuj ponownie.'))}
+localSet('ai',null); // dawny klucz Google zapisany w telefonie: teraz zna go tylko serwer
+const scanTools=c=>({show,btn,row,ic,esc,notify,dlg,$,droid,droidVersion,toDroid,km:c?kmOf(c):0,types,dt,loc,money,save:pre=>{if(!byId(c.id))return error('To auto nie jest już dostępne.');select(c.id);entryForm(null,pre)}});
+function scan(id,doc){const c=byId(id)||car();scanModule().then(m=>m.openScan(scanTools(c),c,!!doc)).catch(()=>notify('Nie udało się otworzyć. Spróbuj ponownie.'))}
 let pdfLibs;
 const loadingScripts={},script=src=>loadingScripts[src]??=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.append(e)});
 function loadPdf(){
@@ -586,14 +587,14 @@ else if(r.go==='rem'&&!r.car){navigate('rem');remAll=true;render()}
 else navigate(['book','cost','rem'].includes(r.go)?r.go:r.car?'home':'start')
 }
 function protection(){
-show('Ochrona danych','<div class="stack">'+[['lock','Logowanie','E-mail i hasło. Hasła nie widzi nikt, nawet właściciel bazy.'],['users','Dostęp do auta','Auto widzą tylko właściciel i osoby, które zaprosił. Pilnuje tego serwer, nie tylko aplikacja.'],['shield','Połączenie i zapis','Dane są szyfrowane w drodze i na serwerach Google. Kopia w telefonie pozwala działać bez internetu, więc ustaw blokadę ekranu.'],['photo','Zdjęcia','Przed zapisem są pomniejszane i tracą informację o miejscu wykonania.'],['scan','Rozpoznawanie ze zdjęcia','Zdjęcie trafia do Google tylko po naciśnięciu „Sprawdź”. Aplikacja go nie zapisuje.'],['backup','Kopia zapasowa','Plik szyfrowany Twoim hasłem. Bez hasła nie da się go otworzyć.']].map(([icon,title,sub])=>'<div class="flex">'+badge(icon,'#69f1cf')+'<div><b>'+title+'</b><small>'+sub+'</small></div></div>').join('')+btn('account','Rozumiem')+'</div>')
+show('Ochrona danych','<div class="stack">'+[['lock','Logowanie','E-mail i hasło. Hasła nie widzi nikt, nawet właściciel bazy.'],['users','Dostęp do auta','Auto widzą tylko właściciel i osoby, które zaprosił. Pilnuje tego serwer, nie tylko aplikacja.'],['shield','Połączenie i zapis','Dane są szyfrowane w drodze i na serwerach Google. Kopia w telefonie pozwala działać bez internetu, więc ustaw blokadę ekranu.'],['photo','Zdjęcia','Przed zapisem są pomniejszane i tracą informację o miejscu wykonania.'],['scan','Rozpoznawanie ze zdjęcia','Zdjęcie trafia do Google tylko po naciśnięciu przycisku i nie jest zapisywane. Odpowiedź pamięta serwer, żeby nie pytać drugi raz o to samo.'],['backup','Kopia zapasowa','Plik szyfrowany Twoim hasłem. Bez hasła nie da się go otworzyć.']].map(([icon,title,sub])=>'<div class="flex">'+badge(icon,'#69f1cf')+'<div><b>'+title+'</b><small>'+sub+'</small></div></div>').join('')+btn('account','Rozumiem')+'</div>')
 }
 const row=(a,icon,title,sub='',color='#69f1cf')=>btn(a,badge(icon,color)+'<span class="grow"><b>'+title+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span>','item');
 function accountSheet(){
 const u=store.me();if(!u)return;
 show('Konto i ustawienia','<div class="stack">'+btn('rename','<span class="avatar">'+esc(u.name[0].toUpperCase())+'</span><span class="grow"><b>'+esc(u.name)+'</b><small>'+esc(u.email)+'</small></span>'+ic('edit',18),'person w100')+(navigator.onLine?'':'<div class="obs"><b>Brak internetu</b>Możesz normalnie dodawać wpisy. Wyślą się same po powrocie połączenia.</div>')+
 (oldShell()?shellNotice():'')+(updates.ready?'<div class="obs"><b>Nowa wersja jest gotowa</b>Aktualizacja nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz'):'')+'<div class="panel">'+
-(droidVersion>1?row('notify','bell','Powiadomienia','Wizyty i zbliżające się terminy')+row('widgets','home','Widgety na ekranie','Jak je dodać'):'')+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('aikey','scan','Rozpoznawanie ze zdjęcia',localGet('ai')?'Odpowiedzi w aplikacji są włączone':'Bez klucza pytanie przeniesiesz do innej aplikacji')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Wersja '+VERSION+(droid?' · instalka nr '+(droidVersion||1):''))+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
+(droidVersion>1?row('notify','bell','Powiadomienia','Wizyty i zbliżające się terminy')+row('widgets','home','Widgety na ekranie','Jak je dodać'):'')+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+(AI_URL?row('aikey','scan','Sztuczna inteligencja (AI)','Rozpoznawanie zdjęć i dokumentów'):'')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Wersja '+VERSION+(droid?' · instalka nr '+(droidVersion||1):''))+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
 row('logoutask','exit','Wyloguj','','#ffc177')+row('delaccount','trash','Usuń konto','','#ff8b89')+'</div></div>')
 }
 const oldShell=()=>!!droid&&APK_VERSION>droidVersion;
@@ -708,7 +709,7 @@ show('Wylogować?','<div class="stack"><p class="note">'+(ok?'Dane są bezpieczn
 }
 function deleteAccountForm(){
 const own=[...cars,...trash].filter(mine);
-form('Usunąć konto?','<p class="note">Konto i Twoje auta z całą historią ('+plural(own.length,'auto','auta','aut')+') znikną na zawsze, także u osób, którym je udostępniasz. Tego nie da się cofnąć. Auta udostępnione Ci przez innych zostaną u nich.</p>'+secret('Wpisz hasło, żeby potwierdzić','password','current-password'),async(d,b)=>{b.textContent='Usuwam…';leaving=true;try{await store.deleteAccount(d.password)}catch(x){leaving=false;render(false);throw x}localSet('auto',null);localSet('ai',null);location.reload()},'Usuń konto na zawsze','','');
+form('Usunąć konto?','<p class="note">Konto i Twoje auta z całą historią ('+plural(own.length,'auto','auta','aut')+') znikną na zawsze, także u osób, którym je udostępniasz. Tego nie da się cofnąć. Auta udostępnione Ci przez innych zostaną u nich.</p>'+secret('Wpisz hasło, żeby potwierdzić','password','current-password'),async(d,b)=>{b.textContent='Usuwam…';leaving=true;try{await store.deleteAccount(d.password)}catch(x){leaving=false;render(false);throw x}localSet('auto',null);location.reload()},'Usuń konto na zawsze','','');
 $('dialog form [type=submit]').classList.add('danger')
 }
 function remove(kind,id){
@@ -764,7 +765,8 @@ case 'remcar':select(x);navigate('rem');break;
 case 'remind':if(y&&y!==car().id&&byId(y)){select(y);render(false)}remindForm(x);break;
 case 'remall':page='rem';remAll=true;render();break;
 case 'scan':scan(x);break;
-case 'aikey':scanModule().then(m=>m.keySheet(scanTools())).catch(()=>notify('Brak połączenia z internetem. Spróbuj ponownie.'));break;
+case 'scandoc':scan(car().id,true);break;
+case 'aikey':import('./ai-panel.js').then(m=>m.openAi(scanTools())).catch(()=>notify('Brak połączenia z internetem. Spróbuj ponownie.'));break;
 case 'remset':remAll=x==='all';render(false);break;
 case 'termdone':{const e=car().rem.find(k=>k.id===x);if(e)entryForm(null,{t:e.t,title:e.title,note:e.place||'',term:e.id});break}
 case 'ics':{const e=car().rem.find(k=>k.id===x);if(e)deliver(calendarFile(e,car()),'Termin-'+e.date+'.ics','Termin do kalendarza');break}
@@ -792,7 +794,7 @@ case 'invite':inviteSheet(x,y);break;
 case 'kick':{const c=byId(x),p=c?.people.find(k=>k.uid===y);if(!p)break;show('Odebrać dostęp?','<div class="stack"><p class="note">'+esc(p.name)+' nie zobaczy już tego auta. Wpisy tej osoby zostaną. Niewykorzystane kody zaproszeń do tego auta stracą ważność.</p><div class="two">'+btn('share:'+x,'Anuluj','ghost')+btn('kickok:'+x+':'+y,'Odbierz','btn danger')+'</div></div>',c.name);break}
 case 'kickok':store.leave(x,y);dlg.close();notify('Odebrano dostęp');break;
 case 'join':joinForm(pendingCode);break;
-case 'logout':leaving=true;dlg.close();render();store.logout().finally(()=>{localSet('auto',null);localSet('ai',null);location.reload()});break;
+case 'logout':leaving=true;dlg.close();render();store.logout().finally(()=>{localSet('auto',null);location.reload()});break;
 case 'login':loginForm();break;
 case 'newbase':registerForm();break;
 case 'rcat':{const on=el.classList.toggle('sel');el.setAttribute('aria-pressed',on);$('dialog form').oninput();break}
