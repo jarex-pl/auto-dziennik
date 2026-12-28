@@ -41,6 +41,7 @@ for(const [n,{car:c,entries}] of cars.entries()){
   put([c.engine,'rocznik '+c.year].filter(Boolean).join('  ·  '),L,y,10,soft);y+=6;
   put('Przebieg: '+loc(mileageOf(c))+' km',L,y,10,ink);
   if(c.plate)plate(c.plate,L,y+3.5);
+  if(c.vin)put('VIN: '+c.vin,R,68,9,soft,'normal',{align:'right'});
   y=74;
  }else{put(c.name,L,y+1,20,ink,'bold');y+=13}
  if(sections.sum){

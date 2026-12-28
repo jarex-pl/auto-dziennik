@@ -1,5 +1,9 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.7.1", date: "2026-12-28", changes: [
+    "Numer VIN w danych auta. Widać go na ekranie auta, a dotknięcie go kopiuje.",
+    "Niższe kafle z przebiegiem i kosztami."
+  ] },
   { version: "1.7.0", date: "2026-12-28", changes: [
     "Zdjęcie paragonu, faktury lub polisy samo wypełnia wpis.",
     "Rozpoznawanie samo wybiera działający model Google, liczy limity i nie pyta drugi raz o to samo zdjęcie.",

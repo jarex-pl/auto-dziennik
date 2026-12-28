@@ -128,7 +128,7 @@ function push() {
     const uid = auth.currentUser?.uid;
     if (!uid) return;
     const all = [...live].filter(([, c]) => c.data).map(([id, { data: d, entries, terms, photo }]) => ({
-      id, pos: d.dane?.['k_' + uid] ?? null, name: d.name, year: d.year, engine: d.engine || '', plate: d.plate || '', km: d.km || 0, y: d.y ?? 50,
+      id, pos: d.dane?.['k_' + uid] ?? null, vin: typeof d.dane?.vin === 'string' ? d.dane.vin : '', name: d.name, year: d.year, engine: d.engine || '', plate: d.plate || '', km: d.km || 0, y: d.y ?? 50,
       pic: d.pic === 'own' ? (photo ?? '') : d.pic ?? 0, own: d.pic === 'own', oil: d.oil || null, gone: d.gone || null,
       created: d.created?.toMillis?.() ?? Date.now(), entries: entries || [], rem: terms || [], ready: !!entries && !!terms,
       people: d.memberIds.map((u) => ({ uid: u, name: d.members?.[u] || 'Osoba', owner: u === d.owner, me: u === uid }))
@@ -178,6 +178,8 @@ export function saveCar(id, fields, photo) {
   return id;
 }
 export const setGone = (id, date) => track(fb.updateDoc(carRef(id), { gone: date, updated: fb.serverTimestamp() }));
+/** Numer VIN. Osobny zapis, żeby ewentualny problem z nim nie wstrzymał zmiany pozostałych danych auta. */
+export const saveVin = (id, vin) => fb.updateDoc(carRef(id), { 'dane.vin': vin });
 /** Kolejność aut tej osoby. Zapis przy aucie, więc jest taka sama na wszystkich jej urządzeniach i nie zmienia kolejności u innych. */
 export const setOrder = (ids) => { const batch = fb.writeBatch(db); ids.forEach((id, i) => batch.update(carRef(id), { ['dane.k_' + auth.currentUser.uid]: i })); return batch.commit(); };
 export const leave = (id, uid = auth.currentUser.uid) => track(fb.updateDoc(carRef(id), { memberIds: fb.arrayRemove(uid), ['members.' + uid]: fb.deleteField(), ...(uid === auth.currentUser.uid ? {} : { kicked: fb.serverTimestamp() }), updated: fb.serverTimestamp() }));
@@ -281,6 +283,7 @@ export const aiKeep = (owner, r) => quiet(fb.setDoc(aiRef(owner, 'wyniki', r.id)
 export function importCars(list) {
   for (const c of list) {
     const own = typeof c.pic === 'string', id = saveCar(null, { name: c.name, year: c.year, engine: c.engine, plate: c.plate, km: c.km, pic: own ? 'own' : c.pic, y: c.y }, own ? c.pic : undefined);
+    if (c.vin) saveVin(id, c.vin).catch(() => {});
     const map = new Map(c.entries.map((e) => [e.id, newId()]));
     const empty = { id, km: c.km, oil: null, entries: [], rem: [] };
     const entries = c.entries.map((e) => ({ ...e, id: map.get(e.id), by: undefined }));

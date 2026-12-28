@@ -83,6 +83,8 @@ await step('ekran startowy i nowe konto', async () => {
 await step('dodanie auta', async () => {
   await a.tap('editcar'); await a.set('name', 'Toyota Test'); await a.set('year', '2020'); await a.set('engine', '1.5'); await a.set('km', '50000'); await a.set('plate', 'qa 777xy'); await a.ok();
   await a.see('Toyota Test', '.hero'); await a.p.waitForSelector('.hero img.plate[alt="QA 777XY"]'); await a.see('50 000');
+  await a.see('Dodaj numer', '.vinbar'); await a.p.click('.vinbar'); await a.p.waitForFunction(() => document.activeElement?.name === 'vin'); await a.set('vin', 'JTDKB20U1234567'); await a.ok(); await a.see('powinien mieć 17 znaków', '#dialog'); await a.set('vin', 'JTDKO20U123456789'); await a.ok(); await a.see('nie zawiera liter', '#dialog');
+  await a.set('vin', 'jtdkb20u-123 456789'); await a.ok(); await a.see('JTDKB20U123456789', '.vinbar'); await a.ctx.grantPermissions(['clipboard-read', 'clipboard-write']); await a.tap('vin'); await a.see('Skopiowano numer VIN', '#toast'); assert.equal(await a.p.evaluate(() => navigator.clipboard.readText()), 'JTDKB20U123456789'); await a.shot('vin');
 });
 await step('wpisy: paliwo, olej z interwałem, polisa', async () => {
   await a.tap('entryask'); await a.tap('type:fuel'); await a.set('cost', '250,50'); await a.set('l', '40'); await a.set('km', '50100'); await a.ok(); await a.see('250,50 zł');

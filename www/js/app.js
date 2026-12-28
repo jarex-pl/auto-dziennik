@@ -45,7 +45,7 @@ const paths={
  qr:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H17V17H14ZM21 14V17M17 21H21V20M14 21V20',
  exit:'M9 21H5Q3 21 3 19V5Q3 3 5 3H9M16 17L21 12 16 7M21 12H9',
  dots:'M12 5V5.100M12 12V12.100M12 19V19.100',right:'M9 6L15 12 9 18',
- minus:'M5 12H19',out:'M14 4H20V10M20 4L11 13M18 14V18Q18 20 16 20H6Q4 20 4 18V8Q4 6 6 6H10',
+ minus:'M5 12H19',copy:'M10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19V10Q8 8 10 8ZM4.500 16Q3 16 3 14V5Q3 3 5 3H14Q16 3 16 4.500',out:'M14 4H20V10M20 4L11 13M18 14V18Q18 20 16 20H6Q4 20 4 18V8Q4 6 6 6H10',
  scan:'M3 8V5Q3 3 5 3H8M16 3H19Q21 3 21 5V8M21 16V19Q21 21 19 21H16M8 21H5Q3 21 3 19V16M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12Z',
  photo:'M3 5Q3 3 5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19ZM3 17L9 11 14 16 16 14 21 19M17 8A1.5 1.5 0 1 1 14 8A1.5 1.5 0 1 1 17 8Z'
 };
@@ -168,7 +168,7 @@ return '<div class="titlebar"><div class="grow"><h1>'+name+'</h1>'+(page==='car'
 }
 function dash(){
 const c=car(), yr=String(year),total=sum(selected(yr));
-return '<section class="hero"><div class="view">'+photo(c)+'</div>'+btn('choose','<h1>'+esc(c.name)+'</h1>'+ic('down',25),'switch')+'<div class="model"><span>'+esc(c.engine)+(c.engine?sep:'')+c.year+'</span>'+(c.plate?btn('editcar:'+c.id,plate(c),'platebtn','Numer rejestracyjny '+c.plate+', edytuj'):btn('editcar:'+c.id,ic('plus',15)+'Dodaj nr rejestracyjny','addplate'))+'</div><div class="metrics">'+
+return '<section class="hero"><div class="view">'+photo(c)+'</div>'+btn('choose','<h1>'+esc(c.name)+'</h1>'+ic('down',25),'switch')+'<div class="model"><span>'+esc(c.engine)+(c.engine?sep:'')+c.year+'</span>'+(c.plate?btn('editcar:'+c.id,plate(c),'platebtn','Numer rejestracyjny '+c.plate+', edytuj'):btn('editcar:'+c.id,ic('plus',15)+'Dodaj nr rejestracyjny','addplate'))+'</div>'+(c.vin?btn('vin','<span>VIN</span><b>'+esc(c.vin)+'</b>'+ic('copy',17),'vinbar','Numer VIN '+c.vin+', kopiuj'):btn('editcar:'+c.id+':vin','<span>VIN</span><i>Dodaj numer</i>'+ic('plus',17),'vinbar'))+'<div class="metrics">'+
 btn('mileage','<span>'+ic('speed',19)+'Przebieg</span><b>'+loc(mileage())+' <em>km</em></b>','metric')+
 btn('annual','<span>'+ic('wallet',18)+'Koszty w '+yr+'</span><b>'+loc(total/100,total%100?2:0)+' <em>zł</em></b>','metric')+'</div>'+addButton()+
 '<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+btn('scan:'+c.id,badge('scan','#69f1cf')+'<span class="grow"><b>Zrób zdjęcie komunikatu</b></span>'+ic('right',18),'panel item scanbtn')+
@@ -431,15 +431,18 @@ function editCar(id,onlyPhoto=false){
 const c=byId(id),first=typeof c?.pic==='string'&&c.pic?crop(c.pic,c.y):null;draftPic=first?first.src:c?.pic??0;draftCrop=first?{x:first.x,y:first.y,z:first.z}:{...CROP};
 form(onlyPhoto?'Zdjęcie auta':c?'Edytuj auto':'Dodaj auto',(onlyPhoto?'':field('Marka i model','name',c?.name,'required maxlength="34" placeholder="np. Toyota Corolla"')+
 two(field('Rocznik','year',c?.year||year,'type="number" inputmode="numeric" min="1886" max="'+(year+1)+'" required'),field('Silnik','engine',c?.engine,'maxlength="26" placeholder="np. 1.5 Hybrid"'))+
-two(field('Przebieg (km)','km',c?loc(Math.max(c.km,...c.entries.map(e=>e.km))):'0',num),field('Nr rejestracyjny','plate',c?.plate,'class="upper" maxlength="10" pattern="[A-Za-z0-9 ]*" title="Tylko litery, cyfry i odstęp" autocapitalize="characters" placeholder="np. QA 12345"')))+
+two(field('Przebieg (km)','km',c?loc(Math.max(c.km,...c.entries.map(e=>e.km))):'0',num),field('Nr rejestracyjny','plate',c?.plate,'class="upper" maxlength="10" pattern="[A-Za-z0-9 ]*" title="Tylko litery, cyfry i odstęp" autocapitalize="characters" placeholder="np. QA 12345"'))+field('Numer VIN','vin',c?.vin,'class="upper" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Opcjonalnie, 17 znaków z dowodu (pole E)"'))+
 '<div class="sample"></div><div class="thumbs">'+names.map((n,j)=>btn('sample:'+j,photo({pic:j}),'thumb',n)).join('')+'</div><div id="crop" hidden><p class="caption">Przesuń zdjęcie palcem i ustaw wielkość tak, żeby auto sięgało od jednej kreski do drugiej. Wtedy wszystkie auta będą podobnej wielkości.</p><div class="zoomrow">'+btn('zoom:-1',ic('minus',20),'circle','Oddal')+'<input type="range" min="0.4" max="3" step="0.01" value="'+draftCrop.z+'" aria-label="Wielkość auta">'+btn('zoom:1',ic('plus',20),'circle','Przybliż')+'</div><div class="wrap">'+btn('fit:whole','Całe zdjęcie','chip')+btn('fit:fill','Wypełnij','chip')+btn('fit:center','Wyśrodkuj','chip')+'</div></div>'+
 btn('upload',ic('photo')+'Wybierz zdjęcie z telefonu','ghost')+'<input id="upload" type="file" accept="image/jpeg,image/png,image/webp" hidden><p class="caption">Zdjęcie zostanie pomniejszone. Zobaczą je tylko osoby, które mają dostęp do tego auta.</p>',d=>{
 if(!onlyPhoto&&!d.name)return error('Podaj markę i model auta.');
 if(c&&!byId(c.id))return error('To auto nie jest już dostępne.');
 if(c&&!onlyPhoto&&+d.km<Math.max(0,...c.entries.map(e=>e.km)))return error('Przebieg nie może być niższy niż w historii auta.');
+const vin=onlyPhoto?c.vin:d.vin.toUpperCase().replace(/[^A-Z0-9]/g,'');
+if(vin&&vin!==c?.vin&&!(/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)||+d.year<1981&&/^[A-Z0-9]{5,17}$/.test(vin)))return error(/[IOQ]/.test(vin)&&vin.length===17?'VIN nie zawiera liter I, O ani Q. To zwykle cyfry 1 i 0.':'VIN powinien mieć 17 znaków, a wpisano '+vin.length+'.');
 const own=typeof draftPic==='string',full=own&&draftPic?withCrop(draftPic,draftCrop):draftPic,entry={pic:own?'own':draftPic,y:50},same=first&&own&&first.src===draftPic&&['x','y','z'].every(k=>first[k]===draftCrop[k]);
 if(!onlyPhoto)Object.assign(entry,{name:d.name,year:+d.year,engine:d.engine,km:+d.km,plate:d.plate.toUpperCase().replace(/\s+/g,' ')});
 const nid=store.saveCar(c?.id,entry,own&&draftPic&&!same?full:undefined);
+if(vin!==(c?.vin||''))store.saveVin(nid,vin).catch(e=>notify(e.code==='permission-denied'?'VIN nie został zapisany. Wklej w Firebase najnowsze reguły.':problem(e)));
 if(!c){wanted=nid;wantedNew=true;localSet('auto',nid);page='home'}
 done(onlyPhoto?'Zapisano zdjęcie':c?'Zapisano zmiany':'Dodano auto',!c)
 },onlyPhoto?'Zapisz zdjęcie':c?'Zapisz zmiany':'Dodaj auto',c&&!onlyPhoto?'delcar:'+c.id:'',onlyPhoto?c.name:'');
@@ -691,7 +694,7 @@ show('Zaproś osobę','<div class="stack">'+q+'<div class="code">'+showCode(code
 $('[data-a=sendlink]').onclick=async()=>{const text='Zapraszam do wspólnego auta w AutoDzienniku. Kod: '+showCode(code);if(droid)toDroid({type:'text',data:text+' '+link});else if(navigator.share)navigator.share({title:'AutoDziennik',text,url:link}).catch(()=>{});else copy(text+' '+link)}
 }catch(x){if(mark.isConnected){dlg.close();notify(problem(x))}}
 }
-function copy(text){if(droid)return void toDroid({type:'copy',data:text}).then(()=>notify('Skopiowano'));navigator.clipboard.writeText(text).then(()=>notify('Skopiowano')).catch(()=>notify('Nie udało się skopiować'))}
+function copy(text,said='Skopiowano'){if(droid)return void toDroid({type:'copy',data:text}).then(()=>notify(said));navigator.clipboard.writeText(text).then(()=>notify(said)).catch(()=>notify('Nie udało się skopiować'))}
 function joinForm(code=''){
 form('Wspólne auto',field('Kod od właściciela auta','code',code?showCode(code):'','required maxlength="14" class="upper" autocomplete="off" autocapitalize="characters" placeholder="np. K7MQA-4XPRT"')+'<p class="caption">Kod dostaniesz od osoby, która ma już to auto w swojej aplikacji.</p>',async(d,b)=>{
 const c=d.code.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==10)return error('Kod ma 10 liter i cyfr. Sprawdź, czy jest wpisany w całości.');
@@ -742,6 +745,7 @@ case 'changepass':show('Zmienić hasło?','<div class="stack"><p class="note">Na
 case 'changepassok':el.disabled=true;store.resetPassword(store.me().email).then(()=>{dlg.close();notify('Link jest już w drodze')}).catch(e=>{dlg.close();notify(problem(e))});break;
 case 'appqr':appQr();break;
 case 'copy':copy(APP_URL);break;
+case 'vin':copy(car().vin,'Skopiowano numer VIN');break;
 case 'install':installSheet();break;
 case 'installnow':updates.prompt?.prompt();updates.prompt=null;dlg.close();break;
 case 'backup':backupSheet();break;
@@ -762,7 +766,7 @@ case 'orderok':dlg.close();render(false);nativeSync();break;
 case 'order':{const l=allCars.map(c=>c.id),i=+x,j=i+ +y,top=dlg.scrollTop;if(j<0||j>=l.length)break;[l[i],l[j]]=[l[j],l[i]];localSet('kolejnosc',JSON.stringify(l));localSet('kolejnosc-nowa','1');applyCars();keepOrder();orderSheet(l);dlg.scrollTop=top;break}
 case 'pick':select(x);dlg.close();navigate(page==='car'?'home':page==='rem'?'rem':page);break;
 case 'photo':editCar(x||car().id,true);break;
-case 'editcar':editCar(x);break;
+case 'editcar':editCar(x);if(y==='vin'){const i=$('#dialog [name=vin]');i.scrollIntoView({block:'center'});i.focus({preventScroll:true})}break;
 case 'sample':draftPic=+x;sample();break;
 case 'zoom':draftCrop.z=Math.min(3,Math.max(.4,Math.round((draftCrop.z+x*.05)*100)/100));$('#crop input').value=draftCrop.z;sample();break;
 case 'fit':if(x==='center'){draftCrop.x=draftCrop.y=50}else{draftCrop.z=x==='whole'?Math.round(wholeZoom(ratioOf(draftPic))*100)/100:1;draftCrop.x=draftCrop.y=50;$('#crop input').value=draftCrop.z}sample();break;
