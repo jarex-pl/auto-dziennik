@@ -155,7 +155,7 @@ await step('aplikacja na Androida: dane widgetów, powiadomienia, otwieranie', a
   await d.tap('entryask'); await d.tap('type:fuel'); await d.set('cost', '1234,50'); await d.ok(); await d.see('1 234,50 zł');
   const x = await until((v) => v.cars[0]?.entries.length === 1 && v.cars[0].terms.length === 1 && v.cars[0].alerts.length > 0), c = x.cars[0];
   assert.equal(c.cost.replaceAll('\u00a0', ' '), '1 234,50 zł'); assert.ok(c.img.length > 5000); assert.equal(c.costs[0].part, 1000); assert.match(c.terms[0].sub, /10:30 · Warsztat/);
-  const visit = await d.p.evaluate((day) => new Date(day + 'T10:30:00').getTime(), c.terms[0].date), hour = c.alerts.find((k) => k.at === visit - 36e5); assert.ok(hour, JSON.stringify(c.alerts)); assert.match(hour.title, /^Za godzinę: Wizyta u mechanika$/); assert.match(hour.text, /Auto Droid \(QD 11111\)/);
+  const visit = await d.p.evaluate((day) => new Date(day + 'T10:30:00').getTime(), c.terms[0].date), hour = c.alerts.find((k) => k.at === visit - 36e5); assert.ok(hour, JSON.stringify(c.alerts)); assert.match(hour.title, /^Za godzinę: Wizyta u mechanika$/); assert.match(hour.text, /^Auto Droid\nQD 11111 · /);
   assert.ok(await d.p.evaluate(() => window.wyslane.some((m) => m.type === 'start')));
   await d.p.evaluate((k) => window.autoOpen({ go: 'term', car: k.car, id: k.id }), { car: c.id, id: c.terms[0].id }); await d.see('Edytuj termin', '#dialogTitle'); assert.equal(await d.p.evaluate(() => window.autoBack()), true);
   await d.p.evaluate((k) => window.autoOpen({ go: 'add', car: k, id: '' }), c.id); await d.see('Dodaj wpis', '#dialogTitle'); await d.p.evaluate(() => window.autoBack());

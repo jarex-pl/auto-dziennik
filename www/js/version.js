@@ -1,5 +1,10 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.5.1", date: "2026-12-28", changes: [
+    "W terminach i powiadomieniach numer rejestracyjny jest w drugim wierszu, pod nazwą auta.",
+    "W Kosztach i Historii widać pełną nazwę auta, a tablica jest pod nią.",
+    "Kafle w Garażu są niższe: nazwa auta, a pod nią tablica i przebieg."
+  ] },
   { version: "1.5.0", date: "2026-12-28", changes: [
     "Zdjęcia aut można oddalić i przybliżyć, a linie pomocnicze pomagają ustawić wszystkie auta w podobnej wielkości.",
     "W Garażu nazwa i tablica są pod zdjęciem i nie zasłaniają auta.",

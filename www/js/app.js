@@ -144,7 +144,7 @@ return !byKm?(gap===0?'Dzisiaj':gap===1?'Jutro':gap===-1?'Wczoraj':(gap>0?'Za ':
 function reminder(e,c=car(),named=false,brief=false){
 const km=kmOf(c),gap=nearKm(e,km)?e.km-km:diff(e.date),hot=urgent(e,c),color=gap<0?'#ff8b89':hot?'#ffc177':'#6de7c6';
 const left=remLeft(e,km);
-return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+(c.plate?' · '+esc(c.plate):'')+'</small>':'')+'<small>'+termText(e)+'</small>'+(e.place&&!brief?'<small>'+esc(e.place)+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item'+(hot?gap<0?' late':' hot':''));
+return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+'</small>'+(c.plate?plate(c):''):'')+'<small>'+termText(e)+'</small>'+(e.place&&!brief?'<small>'+esc(e.place)+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item'+(hot?gap<0?' late':' hot':''));
 }
 const reminders=()=>[...car().rem].sort((a,b)=>(Number(!!urgent(b))-Number(!!urgent(a)))||((a.date&&b.date)?(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')):a.date?-1:b.date?1:a.km-b.km));
 // Powiadomienia: ile minut przed terminem. Bez godziny liczymy od 9:00 w dniu terminu.
@@ -155,7 +155,7 @@ const termAt=e=>new Date(e.date+'T'+(e.time||'09:00')+':00').getTime();
 function empty(s,action,title){return '<div class="empty">'+s+(action?btn(action,ic('plus',17)+title,'txtbtn'):'')+'</div>'}
 function section(title,link,act,body,cls=''){return '<section class="'+cls+'"><div class="sectiontop"><h2>'+title+'</h2>'+btn(act,link,'txtbtn')+'</div><div class="panel">'+body+'</div></section>'}
 function heading(name,extra=''){
-return '<div class="titlebar"><div class="grow"><h1>'+name+'</h1>'+(page==='car'?'':page==='rem'&&allTermsView()?'<div class="carheader">Wszystkie auta</div>':btn('choose','<span class="ell">'+esc(car().name)+'</span>'+(car().plate?plate(car()):'')+ic('down',17),'switch'))+'</div>'+extra+'</div>';
+return '<div class="titlebar"><div class="grow"><h1>'+name+'</h1>'+(page==='car'?'':page==='rem'&&allTermsView()?'<div class="carheader">Wszystkie auta</div>':btn('choose','<span class="carof"><span>'+esc(car().name)+ic('down',17)+'</span>'+(car().plate?plate(car()):'')+'</span>','switch'))+'</div>'+extra+'</div>';
 }
 function dash(){
 const c=car(), yr=String(year),total=sum(selected(yr));
@@ -170,7 +170,7 @@ section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(
 const allTermsView=()=>remAll&&cars.length>1;
 function termsPage(){
 const all=allTermsView(),list=all?allTerms():reminders().map(e=>({e,c:car()})),part=(title,l)=>l.length?'<section class="group"><h3>'+title+'</h3><div class="panel">'+l.map(t=>reminder(t.e,t.c,all)).join('')+'</div></section>':'';
-return heading('Terminy',addButton('remindask','Dodaj termin'))+(cars.length>1?'<div class="switchrow">'+chips([['all','Wszystkie auta'],['one','Tylko '+esc(car().name)]],all?'all':'one','remset')+'</div>':'')+
+return heading('Terminy',addButton('remindask','Dodaj termin'))+(cars.length>1?'<div class="switchrow">'+chips([['all','Wszystkie'],['one',esc(car().name)]],all?'all':'one','remset')+'</div>':'')+
 (part('Zbliżają się',list.filter(t=>urgent(t.e,t.c)))+part('Później',list.filter(t=>!urgent(t.e,t.c)))||'<div class="panel">'+empty('Tu pojawią się wizyty i terminy.')+'</div>')
 }
 function chips(arr,sel,a){return '<div class="filters">'+arr.map(([k,t])=>btn(a+':'+k,t,'chip '+(sel===k?'sel':''))).join('')+'</div>'}
@@ -201,7 +201,7 @@ return (hot.length?hot.slice(0,2):l.slice(0,1)).map(e=>btn('remind:'+e.id+':'+c.
 function garagePage(){
 const list=cars.map((c,i)=>({c,i,p:Math.min(...c.rem.filter(e=>urgent(e,c)).map(e=>pressure(e,c)),1e9)})).sort((a,b)=>a.p-b.p||a.i-b.i),hot=list.filter(x=>x.p<1e9).length;
 return heading('Garaż',addButton('editcar','Dodaj auto'))+(hot?'<p class="notice">'+ic('bell',18)+(cars.length===1?'Zbliża się termin':hot===1?'Jedno auto ma zbliżający się termin':plural(hot,'auto ma','auta mają','aut ma')+' zbliżające się terminy')+'</p>':'')+'<div class="cards">'+list.map(({c,p})=>{
-const late=p<0;return '<article class="carcard'+(p<1e9?late?' late':' hot':'')+'">'+btn('pick:'+c.id,'<div class="cc-pic">'+photo(c)+'</div><div class="cc-info"><span class="grow"><b>'+esc(c.name)+'</b><small>'+loc(kmOf(c))+' km'+(c.people.length>1?'<span class="shared">'+ic('users',14)+esc(others(c).join(', '))+'</span>':'')+'</small></span>'+(c.plate?plate(c):'')+'</div>','cc-main',c.name+(p<1e9?', zbliża się termin':'')+', otwórz')+btn('carmenu:'+c.id,ic('dots',20),'circle cc-more','Opcje: '+c.name)+carStatus(c)+'</article>'}).join('')+'</div><div class="stack below">'+btn('join',ic('users',19)+'Mam kod wspólnego auta','ghost')+'<div class="foot">'+(allCars.length>1?btn('carspick',ic('car',18)+(cars.length<allCars.length?'Ukryte auta ('+(allCars.length-cars.length)+')':'Wybór aut'),'mutebtn'):'')+(trash.length?btn('trash',ic('trash',18)+'Kosz ('+trash.length+')','mutebtn'):'')+btn('account',ic('user',18)+'Konto i ustawienia','mutebtn')+'</div></div>'
+const late=p<0;return '<article class="carcard'+(p<1e9?late?' late':' hot':'')+'">'+btn('pick:'+c.id,'<div class="cc-pic">'+photo(c)+'</div><div class="cc-info"><b>'+esc(c.name)+'</b><small>'+(c.plate?plate(c):'')+'<span class="km">'+loc(kmOf(c))+' km</span>'+(c.people.length>1?'<span class="shared">'+ic('users',14)+esc(others(c).join(', '))+'</span>':'')+'</small></div>','cc-main',c.name+(p<1e9?', zbliża się termin':'')+', otwórz')+btn('carmenu:'+c.id,ic('dots',20),'circle cc-more','Opcje: '+c.name)+carStatus(c)+'</article>'}).join('')+'</div><div class="stack below">'+btn('join',ic('users',19)+'Mam kod wspólnego auta','ghost')+'<div class="foot">'+(allCars.length>1?btn('carspick',ic('car',18)+(cars.length<allCars.length?'Ukryte auta ('+(allCars.length-cars.length)+')':'Wybór aut'),'mutebtn'):'')+(trash.length?btn('trash',ic('trash',18)+'Kosz ('+trash.length+')','mutebtn'):'')+btn('account',ic('user',18)+'Konto i ustawienia','mutebtn')+'</div></div>'
 }
 function carMenu(id){
 const c=byId(id);if(!c)return;
@@ -553,7 +553,7 @@ out.push({id:c.id,name:c.name,plate:c.plate,km:loc(km)+' km',year:yr,cost:money(
 terms:terms.slice(0,40).map(e=>({id:e.id,t:e.t,title:e.title,sub:termText(e)+(e.place?' · '+e.place:''),date:e.date||'',near:nearKm(e,km)?'km':'date',kmLeft:e.km?e.km-km:0,kmText:e.km?remLeft({km:e.km},km):''})),
 entries:sorted(c.entries).slice(0,40).map(e=>({id:e.id,t:e.t,title:e.title,sub:dt(e.date)+(e.km?' · '+loc(e.km)+' km':'')+(isMe(e.by)?'':' · '+personName(e.by,c)),val:money(e.cost)})),
 costs:Object.keys(types).map(t=>[t,sum(ys.filter(e=>e.t===t))]).filter(v=>v[1]).sort((a,b)=>b[1]-a[1]).map(([t,v])=>({t,title:types[t][0],val:money(v),part:Math.round(v*1000/total)})),
-alerts:c.rem.filter(e=>e.date).flatMap(e=>notifyOf(e).map(m=>({at:termAt(e)-m*60000,term:e.id,title:(m===0?'Dzisiaj':m<1440?(m<60?'Za '+m+' minut':m===60?'Za godzinę':'Za '+m/60+' godziny'):m===1440?'Jutro':'Za '+m/1440+' dni')+': '+e.title,text:c.name+(c.plate?' ('+c.plate+')':'')+' · '+termText(e)+(e.place?' · '+e.place:'')}))).filter(a=>a.at>now-6e4)})
+alerts:c.rem.filter(e=>e.date).flatMap(e=>notifyOf(e).map(m=>({at:termAt(e)-m*60000,term:e.id,title:(m===0?'Dzisiaj':m<1440?(m<60?'Za '+m+' minut':m===60?'Za godzinę':'Za '+m/60+' godziny'):m===1440?'Jutro':'Za '+m/1440+' dni')+': '+e.title,text:c.name+'\n'+(c.plate?c.plate+' · ':'')+termText(e)+(e.place?' · '+e.place:'')}))).filter(a=>a.at>now-6e4)})
 }
 const data=JSON.stringify({signed,colors:Object.fromEntries(Object.keys(types).map(t=>[t,types[t][1]])),cars:out});
 if(data===lastSync)return;lastSync=data;toDroid({type:'sync',data})
