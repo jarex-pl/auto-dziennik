@@ -142,6 +142,14 @@ if (FULL) {
     await a.p.locator('#main .item', { hasText: 'Wymiana klocków' }).click(); await a.see('Dodane przez: Marek', '#dialog'); await a.set('cost', '700'); await a.ok(); await b.see('700 zł');
     await b.tap('page:car'); await b.car('share'); await b.see('nowy wpis: Parking', '#log'); await b.tap('close');
   });
+  await step('w tle bez połączenia, po powrocie zmiany innych osób', async () => {
+    const hide = (x, v) => x.p.evaluate((v) => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+    await a.tap('page:book'); await hide(a, true); await a.p.waitForTimeout(66000);
+    await b.tap('entryask'); await b.tap('type:wash'); await b.set('title', 'Mycie w tle'); await b.set('cost', '33'); await b.ok(); await b.see('Mycie w tle'); await a.p.waitForTimeout(4000);
+    assert.ok(!(await a.text()).includes('Mycie w tle'), 'aplikacja w tle powinna być rozłączona');
+    await hide(a, false); await a.tap('page:book'); await a.see('Mycie w tle');
+    await a.tap('entryask'); await a.tap('type:wash'); await a.set('title', 'Mycie po powrocie'); await a.set('cost', '34'); await a.ok(); await b.tap('page:book'); await b.see('Mycie po powrocie');
+  });
   await step('kosz i przywrócenie', async () => {
     await a.tap('page:car'); await a.car('delcar', 'Toyota Test'); await a.see('zniknie też u: Marek', '#dialog'); await a.tapLike('delcarok:'); await a.see('Kosz (1)');
     await b.see('Twój garaż jest pusty'); await a.tap('trash'); await a.tapLike('restore:'); await b.see('Toyota Test'); await a.see('Toyota Test');

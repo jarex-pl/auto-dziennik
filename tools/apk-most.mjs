@@ -16,6 +16,7 @@ out.nieznane = await send({ id: 'c', type: 'inne' });
 out.wsteczZOknem = await js("document.querySelector('[data-a=login]').click(),String([document.querySelector('#dialog').open,autoBack(),document.querySelector('#dialog').open])");
 await js("(()=>{const i=document.createElement('input');i.type='file';i.accept='image/jpeg,image/png';document.body.append(i);i.click()})()"); await wait(4000);
 out.oknoWyboru = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity|ResumedActivity/.test(l))?.trim(); sh('shell input keyevent 4'); await wait(1500);
+for (let i = 0; i < 6 && /photopicker/i.test(sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity/.test(l)) || ''); i++) { sh('shell input keyevent 4'); await wait(2000); }
 await js("(()=>{const i=document.createElement('input');i.id='aparat';i.type='file';i.accept='image/*';i.setAttribute('capture','environment');document.body.append(i);i.click()})()"); await wait(7000);
 out.aparat = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity/.test(l))?.trim();
 const press = (re) => { sh('shell uiautomator dump /sdcard/c.xml'); const m = [...sh('shell cat /sdcard/c.xml').matchAll(/<node [^>]*>/g)].map((k) => k[0]).find((k) => re.test(k)), b = m && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m); if (b) sh(`shell input tap ${(+b[1] + +b[3]) / 2} ${(+b[2] + +b[4]) / 2}`); return !!b; };
