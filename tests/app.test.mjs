@@ -194,26 +194,30 @@ await step('co to jest: zdjęcie, zaznaczenie, odpowiedź, zapis i błędy', asy
   await s.tap('editcar'); await s.set('name', 'Auto Skan'); await s.set('engine', '3.0 TDI'); await s.set('km', '1000'); await s.set('plate', 'QS 22222'); await s.ok(); await s.see('Auto Skan', '.hero');
   await s.tapLike('scan:'); await s.see('Zrób zdjęcie', '#dialog'); assert.equal(await s.p.getAttribute('#shot', 'capture'), 'environment');
   await s.p.setInputFiles('#gallery', 'tools/probka.jpg'); await s.see('Zaznacz, o co pytasz', '#dialogTitle'); await s.p.waitForFunction(() => document.querySelector('.scanpic img').naturalWidth > 0);
-  const box = await s.p.locator('.scanpic').boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y];
-  await s.p.mouse.click(...at(.5, .5)); assert.equal(await s.p.locator('.scanpic ellipse').count(), 1);
-  await s.p.mouse.move(...at(.2, .3)); await s.p.mouse.down(); await s.p.mouse.move(...at(.5, .6), { steps: 6 }); await s.p.mouse.up();
-  const el = await s.p.locator('.scanpic ellipse').evaluate((e) => ['cx', 'cy', 'rx', 'ry'].map((k) => Math.round(+e.getAttribute(k)))); assert.ok(Math.abs(el[0] - 35) < 2 && Math.abs(el[1] - 45) < 2 && Math.abs(el[2] - 15) < 2, String(el));
-  await s.set('uwagi', 'świeci po odpaleniu'); await s.shot('skan-zaznacz'); assert.equal(sent.length, 0);
-  await s.tap('check'); await s.see('Rozpoznawanie ze zdjęcia', '#dialogTitle'); await s.set('klucz', 'krotki'); await s.ok(); await s.see('nie wygląda na klucz', '#dialog'); await s.set('klucz', 'TEST-klucz-1234567890-abcdef'); await s.shot('skan-klucz'); await s.ok(); await s.see('Google odrzucił ten klucz', '#dialog');
-  mode = 'ok'; await s.ok(); await s.see('Zaznacz, o co pytasz', '#dialogTitle'); assert.equal(await s.p.inputValue('#dialog [name=uwagi]'), 'świeci po odpaleniu'); assert.equal(await s.p.locator('.scanpic ellipse').count(), 1);
-  mode = 'limit'; await s.tap('check'); await s.see('Limit zapytań', '#dialog'); mode = 'wolno'; await s.tap('check'); await s.see('Sprawdzam', '#dialogTitle'); await s.tap('stop'); await s.see('Zaznacz, o co pytasz', '#dialogTitle');
-  mode = 'wycofany'; sent.length = 0; await s.tap('check'); await s.see('Kontrolka ciśnienia oleju', '#dialogTitle'); await s.see('<b>oleju</b>', '#dialog'); await s.see('Zatrzymaj się', '#dialog'); await s.see('Czujnik: uszkodzony', '#dialog'); await s.shot('skan-wynik');
+  const box = await s.p.locator('.scanpic').boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y], drag = async (a, b) => { await s.p.mouse.move(...at(...a)); await s.p.mouse.down(); await s.p.mouse.move(...at(...b), { steps: 6 }); await s.p.mouse.up(); };
+  const mark = () => s.p.locator('.scanpic ellipse').evaluate((e) => ['cx', 'cy', 'rx', 'ry'].map((k) => +e.getAttribute(k))), near = (m, w) => assert.ok(w.every((v, i) => v == null || Math.abs(v - m[i]) < 2), m + ' zamiast ' + w);
+  const m0 = await mark(); near(m0, [50, 50]); await drag([.5, .5], [.3, .4]); near(await mark(), [30, 40, m0[2], m0[3]]); // przesunięcie kółka
+  await s.p.mouse.click(...at(.8, .7)); near(await mark(), [80, 70, m0[2], m0[3]]); // dotknięcie przenosi kółko
+  await s.tap('more'); assert.ok((await mark())[2] > m0[2] * 1.2); await s.tap('less'); const m1 = await mark(); near(m1, [80, 70, m0[2]]);
+  await drag([.8 + m1[2] / 100 * .707, .7 + m1[3] / 100 * .707], [.95, .95]); const m2 = await mark(); near(m2, [80, 70]); assert.ok(m2[2] > m1[2] * 1.5, 'kropka zmienia rozmiar ' + m2);
+  await drag([.8, .7], [1, 1.6]); near(await mark(), [100, 100]); await drag([.2, .3], [.5, .6]); near(await mark(), [35, 45, 15, 15]); // zakreślenie nowego miejsca
+  await s.tap('nomark'); assert.equal(await s.p.locator('.scanpic ellipse').count(), 0); await s.tap('nomark'); near(await mark(), [50, 50]);
+  await s.set('uwagi', 'świeci po odpaleniu'); await s.shot('skan-zaznacz'); await s.tap('next'); await s.see('Gdzie zadać pytanie?', '#dialogTitle'); for (const n of ['ChatGPT', 'Gemini', 'Copilot', 'Google', 'Free tier']) await s.see(n, '#dialog'); await s.shot('skan-wybor'); assert.equal(sent.length, 0);
+  await s.tap('here'); await s.see('Rozpoznawanie ze zdjęcia', '#dialogTitle'); await s.set('klucz', 'krotki'); await s.ok(); await s.see('nie wygląda na klucz', '#dialog'); await s.set('klucz', 'TEST-klucz-1234567890-abcdef'); await s.shot('skan-klucz'); await s.ok(); await s.see('Google odrzucił ten klucz', '#dialog');
+  mode = 'ok'; await s.ok(); await s.see('Gdzie zadać pytanie?', '#dialogTitle'); await s.see('Sprawdź tutaj', '#dialog'); await s.tap('back'); assert.equal(await s.p.inputValue('#dialog [name=uwagi]'), 'świeci po odpaleniu'); assert.equal(await s.p.locator('.scanpic ellipse').count(), 1); await s.tap('next');
+  mode = 'limit'; await s.tap('here'); await s.see('Limit zapytań', '#dialog'); mode = 'wolno'; await s.tap('here'); await s.see('Sprawdzam', '#dialogTitle'); await s.tap('stop'); await s.see('Gdzie zadać pytanie?', '#dialogTitle');
+  mode = 'wycofany'; sent.length = 0; await s.tap('here'); await s.see('Kontrolka ciśnienia oleju', '#dialogTitle'); await s.see('<b>oleju</b>', '#dialog'); await s.see('Zatrzymaj się', '#dialog'); await s.see('Czujnik: uszkodzony', '#dialog'); await s.shot('skan-wynik');
   assert.equal(sent.length, 2); const parts = sent[1].body.contents[0].parts; assert.equal(parts.length, 3); assert.match(parts[0].text, /Auto Skan/); assert.match(parts[0].text, /3\.0 TDI/); assert.ok(!/22222/.test(parts[0].text)); const kb = JSON.stringify(sent[1].body).length / 1024; assert.ok(kb < 900, 'zapytanie ' + kb + ' KB'); console.log('     zapytanie: ' + Math.round(kb) + ' KB');
   await s.tap('keep'); await s.see('Dodaj wpis', '#dialogTitle'); assert.equal(await s.p.inputValue('#dialog [name=title]'), 'Kontrolka ciśnienia oleju'); await s.ok(); await s.see('Kontrolka ciśnienia oleju');
-  await s.tap('account'); await s.see('Włączone na tym urządzeniu', '#dialog'); await s.tap('aikey'); await s.tap('forget'); await s.closed(); assert.equal(await s.p.evaluate(() => localStorage.getItem('autodziennik.ai')), null);
+  await s.tap('account'); await s.see('Włączone na tym urządzeniu', '#dialog'); await s.tap('aikey'); await s.see('Czy to jest płatne?', '#dialog'); await s.tap('forget'); await s.closed(); assert.equal(await s.p.evaluate(() => localStorage.getItem('autodziennik.ai')), null);
 });
 await step('co to jest: aparat i wysyłka do innej aplikacji na Androidzie', async () => {
-  for (const [v, camera] of [[3, 0], [4, 1]]) {
+  for (const [v, camera] of [[3, 0], [5, 1]]) {
     const d = await phone('Skan' + v, URL0, v); await signUp(d, 'Skan', `skan${v}${stamp}@example.com`); await d.see('Twój garaż jest pusty'); await d.tap('editcar'); await d.set('name', 'Auto ' + v); await d.set('km', '1000'); await d.ok(); await d.see('Auto ' + v, '.hero');
     await d.tapLike('scan:'); await d.see('Wybierz z galerii', '#dialog'); assert.equal(await d.p.locator('#dialog [data-a=shot]').count(), camera);
     await d.p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await d.p.waitForTimeout(100);
-    await d.p.setInputFiles('#gallery', 'tools/probka.jpg'); await d.see('Zaznacz, o co pytasz', '#dialogTitle'); await d.tap('other');
-    await d.p.waitForFunction(() => window.wyslane.some((m) => m.type === 'share')); const m = await d.p.evaluate(() => window.wyslane.find((x) => x.type === 'share')); assert.equal(m.mime, 'image/jpeg'); assert.match(m.text, /Auto/); assert.ok(m.data.length > 5000); await d.ctx.close(); phones.splice(phones.indexOf(d), 1);
+    await d.p.setInputFiles('#gallery', 'tools/probka.jpg'); await d.see('Zaznacz, o co pytasz', '#dialogTitle'); await d.tap('next'); await d.tap('to-chatgpt');
+    await d.p.waitForFunction(() => window.wyslane.some((m) => m.type === 'share')); const m = await d.p.evaluate(() => window.wyslane.find((x) => x.type === 'share')); assert.equal(m.mime, 'image/jpeg'); assert.match(m.text, /Auto/); assert.equal(m.app, 'com.openai.chatgpt'); await d.see(v < 5 ? 'Wybierz na liście: ChatGPT' : 'Pytanie jest skopiowane', '#toast'); assert.ok(m.data.length > 5000); await d.ctx.close(); phones.splice(phones.indexOf(d), 1);
   }
 });
 await step('kilka aut: Garaż z podświetleniem, Auto tylko z jednym autem, dzwonek ze wszystkimi', async () => {

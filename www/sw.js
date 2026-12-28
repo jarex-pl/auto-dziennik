@@ -1,5 +1,5 @@
 // Plik tworzony przez `npm run build`. Nie edytuj ręcznie.
-const CACHE = 'autodziennik-1.6.0-9ee2139039';
+const CACHE = 'autodziennik-1.6.1-ff194663e5';
 // Plik i jego odcisk. Przy aktualizacji pobierają się tylko pliki, które naprawdę się zmieniły.
 const HASHES = {
  "./": "sha256-W6jknm91sIBx2gyfEzCR2Q0gQ68unK2nqXAIpcAnIv0=",
@@ -11,20 +11,20 @@ const HASHES = {
  "icons/icon-512.png": "sha256-EGweRYCVE5s267ptXDzyPI0Iuy+hkmuox2OWn13F5ME=",
  "icons/icon.svg": "sha256-1H23PsCqB+zcc+FT5ZPiTVswPl2I3gYD4daeDkk9HHg=",
  "icons/maskable-512.png": "sha256-EU7BXJxONLGDVRH9mKngeysd/dPXuWGNLTViKR7bvZY=",
- "js/app.js": "sha256-UaHPH6pz/PZlU0b3MYt/qpDPTDqoPv0h0A4XJ52piw0=",
+ "js/app.js": "sha256-u34LVkr4+e58ilxBEcTmZQCEGciiUjNDzo71R9egIOs=",
  "js/backup.js": "sha256-beStDq5p6GWQ/uGV8c/5/dPW72A9W/yFoNBG8P+QU6g=",
- "js/config.js": "sha256-Sr5yx0azqYfk8rcOy8K3uTF29I1h7C/PUbUg3Xm5LUA=",
- "js/scan.js": "sha256-goVpQx3XgnuWHXCsVYS+vIGNMyiFIiZQgtJ9qt9u1+0=",
+ "js/config.js": "sha256-GHhwMR20d6OiXnP1rBMCHmK76cD+7X81WQ0S7vo+bKc=",
+ "js/scan.js": "sha256-+IZYKGyhidpKq31JhRpnk92S1Z50rx3YBIrXve+1ULw=",
  "js/store.js": "sha256-HYvLDWSTgw7j3285wSMjFSpCnN977HSqvp6fHjpQuME=",
  "js/updates.js": "sha256-afG0TdJreWvQ6RCH0Hm1RKSeUJWISS1WfgZfTfx1jAw=",
- "js/version.js": "sha256-AsA+njuSvCVAyyN/SuHNt+QnKZrF8J6qKQ80t4REjHQ=",
+ "js/version.js": "sha256-lBd2ehaeszwlefRrwUNFGlo4Ckf8piL9ghwFML4J//k=",
  "lib/autotable.min.js": "sha256-g92OWuKUNr09PvT0qRUSWzlRJkmUwl3gNZ0/vRBavhU=",
  "lib/fonts.js": "sha256-6sgoHlARHLeoUdaVdxN9KbPlKwKikVDzqO80larQ5qQ=",
  "lib/jspdf.umd.min.js": "sha256-5lUfzcMvCdaFOyxRJtGNAdlEfg2mGKQaEevu4PbCDVQ=",
  "lib/qr.js": "sha256-eeyG+ChWAFsciHkFz8z8++w4Icphx/1alS+qX3ePeRw=",
  "lib/report.js": "sha256-E7PdggslQoihlCdZEhf/wYschTpLzvZics10JJmEdko=",
  "manifest.webmanifest": "sha256-Yh0kSOTJY9BVWVvPw/FyiUmmI2ZtKUmNbWKzUOBbkyM=",
- "styles.css": "sha256-54nXoW8nmHs2Wth/W/ifk85m88MySMmUlV8sj+/XKfI=",
+ "styles.css": "sha256-xaKz0Cy9zMmMgE3UhNjwJnzzDJLuK8kKbBMtp/6Uxko=",
  "vendor/firebase.js": "sha256-ezR2TyFM/BSvIaWoI7f3Ld8ltUSHBtbHFN2er/7Mi50="
 };
 const FILES = Object.keys(HASHES), LIST = './__spis';

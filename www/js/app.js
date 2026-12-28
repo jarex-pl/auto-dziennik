@@ -9,7 +9,6 @@ const main=$('#main'), dlg=$('#dialog');
 // Most do aplikacji na Androida (APK). W przeglądarce go nie ma.
 const droid=window.AutoDziennikAndroid,droidVersion=Number(/AutoDziennikAndroid\/(\d+)/.exec(navigator.userAgent)?.[1]||0),droidWait=new Map();
 if(droid)droid.onmessage=e=>{const m=JSON.parse(e.data);droidWait.get(m.id)?.(m.data??m.ok);droidWait.delete(m.id)};
-window.droidAnswer=(id,ok)=>{droidWait.get(id)?.(ok);droidWait.delete(id)};
 const toDroid=m=>new Promise(ok=>{const id=Math.random().toString(36).slice(2);droidWait.set(id,ok);droid.postMessage(JSON.stringify({...m,id}))});
 const base64=async b=>(await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(b)})).split(',')[1];
 window.autoBack=()=>{if($('#dialog2').open){$('#dialog2').close();return true}if(dlg.open){dlg.close();return true}if(signed&&cars.length&&page!==startPage()){navigate('start');return true}return false};
@@ -46,7 +45,7 @@ const paths={
  qr:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H17V17H14ZM21 14V17M17 21H21V20M14 21V20',
  exit:'M9 21H5Q3 21 3 19V5Q3 3 5 3H9M16 17L21 12 16 7M21 12H9',
  dots:'M12 5V5.100M12 12V12.100M12 19V19.100',right:'M9 6L15 12 9 18',
- minus:'M5 12H19',
+ minus:'M5 12H19',out:'M14 4H20V10M20 4L11 13M18 14V18Q18 20 16 20H6Q4 20 4 18V8Q4 6 6 6H10',
  scan:'M3 8V5Q3 3 5 3H8M16 3H19Q21 3 21 5V8M21 16V19Q21 21 19 21H16M8 21H5Q3 21 3 19V16M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12Z',
  photo:'M3 5Q3 3 5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19ZM3 17L9 11 14 16 16 14 21 19M17 8A1.5 1.5 0 1 1 14 8A1.5 1.5 0 1 1 17 8Z'
 };
@@ -483,7 +482,7 @@ const own=typeof draftPic==='string';$('.sample').innerHTML=photo({pic:own&&draf
 }
 /** Rozpoznawanie ze zdjęcia: osobny plik, wczytywany dopiero przy pierwszym użyciu. */
 const scanModule=()=>import('./scan.js');
-const scanTools=c=>({show,btn,ic,esc,notify,dlg,$,droid,droidVersion,toDroid,km:c?kmOf(c):0,getKey:()=>localGet('ai'),setKey:v=>localSet('ai',v),save:pre=>{if(!byId(c.id))return error('To auto nie jest już dostępne.');select(c.id);entryForm(null,pre)}});
+const scanTools=c=>({show,btn,row,ic,esc,notify,dlg,$,droid,droidVersion,toDroid,km:c?kmOf(c):0,getKey:()=>localGet('ai'),setKey:v=>localSet('ai',v),save:pre=>{if(!byId(c.id))return error('To auto nie jest już dostępne.');select(c.id);entryForm(null,pre)}});
 function scan(id){const c=byId(id)||car();scanModule().then(m=>m.openScan(scanTools(c),c)).catch(()=>notify('Nie udało się otworzyć. Spróbuj ponownie.'))}
 let pdfLibs;
 const loadingScripts={},script=src=>loadingScripts[src]??=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.append(e)});
@@ -594,7 +593,7 @@ function accountSheet(){
 const u=store.me();if(!u)return;
 show('Konto i ustawienia','<div class="stack">'+btn('rename','<span class="avatar">'+esc(u.name[0].toUpperCase())+'</span><span class="grow"><b>'+esc(u.name)+'</b><small>'+esc(u.email)+'</small></span>'+ic('edit',18),'person w100')+(navigator.onLine?'':'<div class="obs"><b>Brak internetu</b>Możesz normalnie dodawać wpisy. Wyślą się same po powrocie połączenia.</div>')+
 (oldShell()?shellNotice():'')+(updates.ready?'<div class="obs"><b>Nowa wersja jest gotowa</b>Aktualizacja nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz'):'')+'<div class="panel">'+
-(droidVersion>1?row('notify','bell','Powiadomienia','Wizyty i zbliżające się terminy')+row('widgets','home','Widgety na ekranie','Jak je dodać'):'')+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('aikey','scan','Rozpoznawanie ze zdjęcia',localGet('ai')?'Włączone na tym urządzeniu':'Wymaga klucza Google')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Wersja '+VERSION+(droid?' · instalka '+(droidVersion||1):''))+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
+(droidVersion>1?row('notify','bell','Powiadomienia','Wizyty i zbliżające się terminy')+row('widgets','home','Widgety na ekranie','Jak je dodać'):'')+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('aikey','scan','Rozpoznawanie ze zdjęcia',localGet('ai')?'Odpowiedzi w aplikacji są włączone':'Bez klucza pytanie przeniesiesz do innej aplikacji')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Wersja '+VERSION+(droid?' · instalka '+(droidVersion||1):''))+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
 row('logoutask','exit','Wyloguj','','#ffc177')+row('delaccount','trash','Usuń konto','','#ff8b89')+'</div></div>')
 }
 const oldShell=()=>!!droid&&APK_VERSION>droidVersion;
@@ -608,9 +607,8 @@ if(oldShell())return show('Aktualizacje','<div class="stack">'+shellNotice()+now
 show('Aktualizacje','<div class="stack"><div class="obs good">'+ic('check',26)+'<div><b>Masz najnowszą wersję</b>Nie ma nic do zaktualizowania.</div></div>'+now+btn('account','Gotowe','ghost')+'</div>')
 }
 function shellNotice(){
-return '<div class="obs"><b>Zainstaluj nową aplikację na telefonie</b>'+(droidVersion>2?'Dodaje robienie zdjęć z poziomu aplikacji i rzadziej odświeża dane w tle, więc oszczędza baterię.':'Dodaje widgety, powiadomienia i robienie zdjęć.')+' Nie odinstalowuj obecnej: konto i dane zostaną.</div>'+(droidVersion>2?btn('installapk',ic('down',20)+'Pobierz i zainstaluj'):'<a class="btn aslink" href="'+APK_URL+'">'+ic('down',20)+'Pobierz '+APK_URL.split('/').pop()+'</a><p class="caption">Otwórz plik o dokładnie tej nazwie. Starsze pliki AutoDziennik.apk w folderze Pobrane możesz usunąć.</p>')
+return '<div class="obs"><b>Jest nowa aplikacja na telefon</b>'+(droidVersion>2?'Dodaje robienie zdjęć z poziomu aplikacji. Obecna nadal działa, więc możesz to zrobić, kiedy chcesz.':'Dodaje widgety, powiadomienia i robienie zdjęć.')+' Nie odinstalowuj obecnej: konto i dane zostaną.</div><a class="btn aslink" href="'+APK_URL+'">'+ic('down',20)+'Pobierz '+APK_URL.split('/').pop()+'</a><p class="caption">Plik pobierze przeglądarka. Otwórz plik o dokładnie tej nazwie. Jeśli Play Protect go zablokuje, nie instaluj go na siłę: używaj obecnej aplikacji albo strony w przeglądarce.</p>'
 }
-function installApk(){show('Nowa aplikacja','<div class="empty">Pobieram…</div>');toDroid({type:'install',data:APK_URL.split('/').pop()}).then(ok=>{if(!ok)show('Nowa aplikacja','<div class="stack"><p class="note">Nie udało się pobrać pliku. Sprawdź internet albo pobierz go w przeglądarce.</p><a class="btn aslink" href="'+APK_URL+'">Pobierz w przeglądarce</a></div>');else dlg.close()})}
 /** Które auta z konta pokazywać na tym telefonie. */
 function carsSheet(after=false){
 const h=hidden();show(after?'Które auta wczytać?':'Auta na tym telefonie','<div class="stack"><p class="caption">Zaznacz auta, które chcesz mieć na tym telefonie. Pozostałe zostaną bezpiecznie na serwerze i możesz je dodać później w Garażu.</p><div>'+allCars.map(c=>'<label class="carpick"><input type="checkbox" data-car="'+c.id+'" '+(h.has(c.id)?'':'checked')+'><span class="thumb">'+photo(c)+'</span><span class="grow"><b>'+esc(c.name)+'</b><small>'+c.year+sep+loc(kmOf(c))+' km</small>'+(c.plate?plate(c):'')+'</span></label>').join('')+'</div><div class="error" id="error" role="alert"></div><div class="savebar">'+btn('carsok',after?'Wczytaj zaznaczone':'Zapisz')+'</div></div>')
@@ -740,7 +738,6 @@ case 'backupsave':backupSave();break;
 case 'backupload':backupLoad();break;
 case 'update':updates.apply();break;
 case 'checkupdate':checkUpdate();break;
-case 'installapk':installApk();break;
 case 'pin':toDroid({type:'pin',data:x}).then(ok=>notify(ok?'Potwierdź dodanie widgetu':'Ten ekran główny nie pozwala dodać widgetu z aplikacji. Przytrzymaj palec na ekranie i wybierz „Widgety”.'));break;
 case 'carsok':{const h=$$('#dialog [data-car]').filter(i=>!i.checked).map(i=>i.dataset.car);if(h.length===allCars.length){error('Zaznacz co najmniej jedno auto.');break}localSet('ukryte',h.length?JSON.stringify(h):null);applyCars();page=startPage();done(h.length?'Ukryte auta znajdziesz w Garażu':'Wczytano wszystkie auta',true);nativeSync();break}
 case 'carspick':carsSheet();break;

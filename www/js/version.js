@@ -1,5 +1,11 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.6.1", date: "2026-12-28", changes: [
+    "Kółko na zdjęciu można przesuwać palcem, powiększać i zmniejszać.",
+    "Przed pytaniem wybierasz, gdzie je zadać: bez opłat w ChatGPT, Gemini, Copilot lub Google albo od razu w AutoDzienniku.",
+    "Jasna informacja, kiedy Google pobiera opłaty.",
+    "Nowa instalka na Androida nie ma już uprawnienia do instalowania aplikacji."
+  ] },
   { version: "1.6.0", date: "2026-12-28", changes: [
     "Nowe „Co to jest?”: zrób zdjęcie kontrolki lub części, zaznacz ją palcem i sprawdź, co oznacza w Twoim modelu auta, jakie są przyczyny i czy można jechać.",
     "Wynik zapiszesz jednym dotknięciem w historii auta. Bez klucza Google możesz wysłać zdjęcie z gotowym pytaniem do innej aplikacji.",

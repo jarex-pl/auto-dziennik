@@ -12,12 +12,19 @@ const LEVEL = {
 const SURE = { wysoka: 'Rozpoznanie pewne', srednia: 'Rozpoznanie prawdopodobne', niska: 'Rozpoznanie niepewne' };
 const ERRORS = {
   key: 'Google odrzucił klucz. Sprawdź go w Konto → Rozpoznawanie ze zdjęcia.',
-  billing: 'Google wymaga włączenia płatności albo skończyły się środki w projekcie z tym kluczem.',
-  limit: 'Limit zapytań w Google został wyczerpany. Spróbuj później.',
+  billing: 'Google nie przyjął pytania bez płatności. Zadaj je za darmo w innej aplikacji albo włącz płatności w Google.',
+  limit: 'Limit zapytań w Google został wyczerpany. Zadaj pytanie w innej aplikacji albo spróbuj później.',
   offline: 'Brak połączenia z internetem. Spróbuj ponownie.',
   time: 'Odpowiedź trwa zbyt długo. Spróbuj ponownie.',
   busy: 'Usługa Google jest teraz przeciążona. Spróbuj za chwilę.',
   empty: 'Nie udało się odczytać odpowiedzi. Spróbuj ponownie albo zrób wyraźniejsze zdjęcie.'
+};
+// Aplikacje, do których można przenieść pytanie: nazwa, opis, strona, nazwa pakietu na Androidzie.
+const APPS = {
+  chatgpt: ['ChatGPT', 'Zdjęcie i pytanie', 'https://chatgpt.com/', 'com.openai.chatgpt'],
+  gemini: ['Gemini', 'Zdjęcie i pytanie', 'https://gemini.google.com/app', 'com.google.android.apps.bard'],
+  copilot: ['Copilot', 'Zdjęcie i pytanie', 'https://copilot.microsoft.com/', 'com.microsoft.copilot'],
+  google: ['Google', 'Wyszukiwanie zdjęciem', 'https://lens.google.com/', 'com.google.android.googlequicksearchbox']
 };
 const fail = (code, detail = '') => Object.assign(new Error(code), { code, detail });
 
@@ -48,7 +55,7 @@ async function ask(key, prompt, images, signal) {
   for (const m of MODELS) for (const generationConfig of [{ responseMimeType: 'application/json', maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: 'low' } }, null]) try {
     const j = await call(key, m, { contents, ...(generationConfig ? { generationConfig } : {}) }, signal);
     return read(j);
-  } catch (e) { last = e; if (e.code === 'bad' && generationConfig) continue; if (e.code === 'model' || e.code === 'busy') break; throw e; }
+  } catch (e) { last = e; if (e.code === 'bad' && generationConfig) continue; if (e.code === 'model' || e.code === 'busy' || e.code === 'limit') break; throw e; }
   throw last;
 }
 function read(j) {
@@ -79,7 +86,7 @@ Zwróć wyłącznie JSON:
 
 /** Otwiera funkcję. ui: narzędzia z app.js. */
 export function openScan(ui, car) {
-  const { show, btn, ic, esc, notify, dlg, $ } = ui;
+  const { show, btn, ic, esc, notify, dlg, $, row } = ui;
   let pic = null, mark = null, note = '', busy = null, answer = null;
   const drop = () => { if (pic) URL.revokeObjectURL(pic.url); pic = null; };
   // Zamknięcie okna przerywa pobieranie i zwalnia pamięć.
@@ -97,44 +104,82 @@ export function openScan(ui, car) {
       i.onchange = async () => {
         const f = i.files[0]; if (!f) return;
         $('#error').textContent = ''; b.disabled = true;
-        try { const p = await load(f); if (!i.isConnected) return URL.revokeObjectURL(p.url); drop(); pic = p; mark = null; answer = null; marking(); }
+        try { const p = await load(f); if (!i.isConnected) return URL.revokeObjectURL(p.url); drop(); pic = p; mark = ring0(); answer = null; marking(); }
         catch { if (i.isConnected) { $('#error').textContent = 'Nie udało się odczytać zdjęcia. Spróbuj innego.'; b.disabled = false; } }
       };
     }
   }
 
+  /** Kółko na środku zdjęcia, gotowe do przesunięcia. */
+  const ring0 = () => { const r = Math.max(pic.w, pic.h) * 0.07; return { x: 0.5, y: 0.5, rx: r / pic.w, ry: r / pic.h }; };
   const ring = () => (mark ? '<ellipse cx="' + mark.x * 100 + '" cy="' + mark.y * 100 + '" rx="' + mark.rx * 100 + '" ry="' + mark.ry * 100 + '"/>' : '');
   const view = (cls = '') => '<div class="scanpic ' + cls + '"><img alt="Twoje zdjęcie" src="' + pic.url + '" width="' + pic.w + '" height="' + pic.h + '"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + ring() + '</svg></div>';
 
-  function marking(message = '') {
-    const key = ui.getKey();
-    show('Zaznacz, o co pytasz', '<div class="stack keep"><p class="caption">Zakreśl palcem kontrolkę lub część. Możesz też po prostu jej dotknąć.</p>' + view() +
-      '<label class="field">Co się dzieje? (opcjonalnie)<input name="uwagi" maxlength="200" placeholder="np. zapaliła się podczas jazdy" value="' + esc(note) + '"></label><div class="error" id="error" role="alert">' + esc(message) + '</div>' +
-      btn('other', ic('users', 20) + 'Zapytaj w innej aplikacji', 'ghost') + '<p class="caption">Wyśle zdjęcie z gotowym pytaniem, na przykład do Gemini albo ChatGPT.</p>' +
-      '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('check', key ? 'Sprawdź' : 'Włącz rozpoznawanie') + '</div></div>', car.name, car);
-    const box = $('.scanpic'), svg = $('.scanpic svg'), input = $('[name=uwagi]');
-    let path = null;
-    const at = (e) => { const r = box.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
-    box.onpointerdown = (e) => { if (path) return; box.setPointerCapture(e.pointerId); path = [at(e)]; };
-    box.onpointermove = (e) => { if (!path) return; path.push(at(e)); svg.innerHTML = '<polyline points="' + path.map(([a, b]) => (a * 100).toFixed(1) + ',' + (b * 100).toFixed(1)).join(' ') + '"/>'; };
-    box.onpointercancel = () => { path = null; svg.innerHTML = ring(); };
-    box.onpointerup = () => {
-      if (!path) return;
-      const xs = path.map((p) => p[0]), ys = path.map((p) => p[1]), [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], side = Math.max(pic.w, pic.h), tap = (x2 - x1) * pic.w < side * 0.03 && (y2 - y1) * pic.h < side * 0.03, min = side * (tap ? 0.055 : 0.025);
-      mark = { x: (x1 + x2) / 2, y: (y1 + y2) / 2, rx: Math.max(tap ? 0 : (x2 - x1) / 2, min / pic.w), ry: Math.max(tap ? 0 : (y2 - y1) / 2, min / pic.h) };
-      path = null; svg.innerHTML = ring(); $('#error').textContent = '';
+  function marking() {
+    show('Zaznacz, o co pytasz', '<div class="stack keep"><p class="caption">Przesuń kółko palcem na kontrolkę lub część. Kropka zmienia jego rozmiar. Możesz też zakreślić nowe miejsce.</p>' + view() +
+      '<div class="wrap marks">' + btn('less', ic('minus', 18) + 'Mniejsze', 'chip') + btn('more', ic('plus', 18) + 'Większe', 'chip') + btn('nomark', '', 'chip') + '</div>' +
+      '<label class="field">Co się dzieje? (opcjonalnie)<input name="uwagi" maxlength="200" placeholder="np. zapaliła się podczas jazdy" value="' + esc(note) + '"></label>' +
+      '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('next', 'Dalej') + '</div></div>', car.name, car);
+    const box = $('.scanpic'), svg = $('.scanpic svg'), input = $('[name=uwagi]'), dot = document.createElement('i');
+    dot.className = 'grip'; box.append(dot);
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), long = Math.max(pic.w, pic.h);
+    const fit = () => { mark.rx = clamp(mark.rx, long * 0.02 / pic.w, 0.5); mark.ry = clamp(mark.ry, long * 0.02 / pic.h, 0.5); mark.x = clamp(mark.x, 0, 1); mark.y = clamp(mark.y, 0, 1); };
+    const draw = () => {
+      svg.innerHTML = ring(); dot.hidden = !mark; $('[data-a=nomark]').textContent = mark ? 'Bez zaznaczenia' : 'Dodaj kółko';
+      for (const k of ['less', 'more']) $('[data-a=' + k + ']').disabled = !mark;
+      if (mark) { dot.style.left = clamp(mark.x + mark.rx * 0.707, 0, 1) * 100 + '%'; dot.style.top = clamp(mark.y + mark.ry * 0.707, 0, 1) * 100 + '%'; }
     };
+    const at = (e) => { const r = box.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1), r]; };
+    let mode = '', path = [], from = null;
+    box.onpointerdown = (e) => {
+      if (mode) return; box.setPointerCapture(e.pointerId);
+      const [x, y, r] = at(e), near = (a, b, px) => Math.hypot((x - a) * r.width, (y - b) * r.height) < px;
+      // Małe kółko też da się złapać palcem: obszar dotyku ma co najmniej 26 pikseli.
+      const inside = mark && Math.hypot((x - mark.x) * r.width / Math.max(26, mark.rx * r.width), (y - mark.y) * r.height / Math.max(26, mark.ry * r.height)) <= 1, small = mark && Math.min(mark.rx * r.width, mark.ry * r.height) < 30;
+      const grip = mark && near(parseFloat(dot.style.left) / 100, parseFloat(dot.style.top) / 100, small ? 14 : 24);
+      mode = grip ? 'size' : inside ? 'move' : 'draw'; from = { x, y, m: mark && { ...mark } }; path = [[x, y]]; box.classList.toggle('moving', mode === 'move');
+    };
+    box.onpointermove = (e) => {
+      if (!mode) return; const [x, y] = at(e);
+      if (mode === 'move') { mark.x = from.m.x + x - from.x; mark.y = from.m.y + y - from.y; fit(); draw(); }
+      else if (mode === 'size') { mark.rx = Math.abs(x - mark.x) / 0.707; mark.ry = Math.abs(y - mark.y) / 0.707; fit(); draw(); }
+      else { path.push([x, y]); dot.hidden = true; svg.innerHTML = '<polyline points="' + path.map(([a, b]) => (a * 100).toFixed(1) + ',' + (b * 100).toFixed(1)).join(' ') + '"/>'; }
+    };
+    box.onpointercancel = () => { if (mode) mark = from.m; mode = ''; box.classList.remove('moving'); draw(); };
+    box.onpointerup = () => {
+      if (mode === 'draw') {
+        const xs = path.map((p) => p[0]), ys = path.map((p) => p[1]), [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+        if ((x2 - x1) * pic.w < long * 0.03 && (y2 - y1) * pic.h < long * 0.03) mark = { ...(mark || ring0()), x: x1, y: y1 }; // dotknięcie przenosi kółko
+        else mark = { x: (x1 + x2) / 2, y: (y1 + y2) / 2, rx: (x2 - x1) / 2, ry: (y2 - y1) / 2 };
+        fit();
+      }
+      mode = ''; box.classList.remove('moving'); draw();
+    };
+    const scale = (k) => () => { mark.rx *= k; mark.ry *= k; fit(); draw(); };
+    $('[data-a=less]').onclick = scale(0.8); $('[data-a=more]').onclick = scale(1.25);
+    $('[data-a=nomark]').onclick = () => { mark = mark ? null : ring0(); draw(); };
     input.oninput = () => { note = input.value.trim(); };
-    $('[data-a=again]').onclick = start;
-    $('[data-a=check]').onclick = () => (ui.getKey() ? run() : keySheet(ui, () => marking()));
-    $('[data-a=other]').onclick = elsewhere;
+    $('[data-a=again]').onclick = start; $('[data-a=next]').onclick = () => choose();
+    draw();
+  }
+
+  /** Przed każdym pytaniem użytkownik sam wybiera: za darmo w innej aplikacji albo od razu tutaj, z kluczem Google. */
+  function choose(message = '') {
+    const key = ui.getKey();
+    show('Gdzie zadać pytanie?', '<div class="stack keep">' + (message ? '<div class="error" id="error" role="alert">' + esc(message) + '</div>' : '<div id="error" hidden></div>') +
+      '<div><h3>Bez opłat, w innej aplikacji</h3><p class="caption">Przeniesiemy zdjęcie i gotowe pytanie. Wystarczą bezpłatne wersje.</p><div class="panel">' + Object.entries(APPS).map(([k, [n, sub]]) => row('to-' + k, 'out', n, sub)).join('') + (ui.droid || navigator.share ? row('to-any', 'users', 'Inna aplikacja', 'Wybierz z listy telefonu') : '') + '</div></div>' +
+      '<div><h3>Tutaj, w AutoDzienniku</h3><p class="caption">Odpowiedź od Gemini dla Twojego modelu, z oceną, czy możesz jechać.</p><div class="panel">' + row('here', 'scan', key ? 'Sprawdź tutaj' : 'Włącz odpowiedzi tutaj', key ? 'Bez opłat na planie „Free tier”. Z włączonymi płatnościami w Google kilka groszy.' : 'Wymaga klucza Google. Plan „Free tier” jest bez opłat, z limitem pytań.') + '</div></div>' +
+      btn('back', 'Wróć do zaznaczania', 'ghost') + '</div>', car.name, car);
+    $('[data-a=back]').onclick = marking;
+    $('[data-a=here]').onclick = () => (ui.getKey() ? run() : keySheet(ui, () => choose()));
+    for (const k of [...Object.keys(APPS), 'any']) { const b = $('[data-a=to-' + k + ']'); if (b) b.onclick = async () => { b.disabled = true; try { await elsewhere(APPS[k]); } catch { notify('Nie udało się przenieść pytania. Spróbuj ponownie.'); } finally { b.disabled = false; } }; }
   }
 
   async function run() {
     if (!navigator.onLine) { $('#error').textContent = ERRORS.offline; return; }
     const ctl = new AbortController(); busy = ctl;
     show('Sprawdzam…', '<div class="stack keep">' + view('busy') + '<p class="note center" role="status">To potrwa kilka do kilkunastu sekund.</p>' + btn('stop', 'Przerwij', 'ghost') + '</div>', car.name, car);
-    $('[data-a=stop]').onclick = () => { ctl.abort(); marking(); };
+    $('[data-a=stop]').onclick = () => { ctl.abort(); choose(); };
     let late = false;
     const timer = setTimeout(() => { late = true; ctl.abort(); }, 60000);
     try {
@@ -144,7 +189,7 @@ export function openScan(ui, car) {
       answer = a; result();
     } catch (e) {
       if (busy !== ctl || (ctl.signal.aborted && !late) || !dlg.open) return;
-      marking(late ? ERRORS.time : ERRORS[e.code] || 'Nie udało się sprawdzić zdjęcia.' + (e.detail ? ' Odpowiedź Google: ' + e.detail.slice(0, 160) : ''));
+      choose(late ? ERRORS.time : ERRORS[e.code] || 'Nie udało się sprawdzić zdjęcia.' + (e.detail ? ' Odpowiedź Google: ' + e.detail.slice(0, 160) : ''));
     } finally { clearTimeout(timer); if (busy === ctl) busy = null; }
   }
 
@@ -162,20 +207,21 @@ export function openScan(ui, car) {
     };
   }
 
-  /** Bez klucza: zdjęcie z zaznaczeniem i gotowe pytanie trafiają do wybranej aplikacji. */
-  async function elsewhere() {
+  /** Zdjęcie z zaznaczeniem i gotowe pytanie trafiają do wybranej aplikacji. */
+  async function elsewhere(app) {
     const text = 'Auto: ' + car.name + ', rocznik ' + car.year + (car.engine ? ', silnik ' + car.engine : '') + ', przebieg ' + ui.km + ' km. ' + (mark ? 'Na zdjęciu zaznaczyłem element różową elipsą.' : 'Rozpoznaj element na zdjęciu.') + (note ? ' Objawy: ' + note + '.' : '') + ' Napisz po polsku, co to jest i do czego służy, jakie są typowe przyczyny ściśle dla tego modelu, czy mogę jechać i co zrobić. Jeśli czegoś nie jesteś pewien, powiedz to.';
-    const data = await jpeg(pic, 1600, 0.82, mark), name = 'AutoDziennik-pytanie.jpg';
+    const data = await jpeg(pic, 1600, 0.82, mark), name = 'AutoDziennik-pytanie.jpg', list = app && !(ui.droid && ui.droidVersion > 4) ? 'Wybierz na liście: ' + app[0] + '. ' : '';
     if (ui.droid) {
       await ui.toDroid({ type: 'copy', data: text });
-      if (await ui.toDroid({ type: 'share', name, mime: 'image/jpeg', data, text }) && ui.droidVersion < 4) notify('Pytanie jest skopiowane. Wklej je pod zdjęciem.');
-      return;
+      const ok = await ui.toDroid({ type: 'share', name, mime: 'image/jpeg', data, text, ...(app ? { app: app[3] } : {}) });
+      notify(ok ? list + 'Pytanie jest skopiowane. Jeśli się nie pojawi, wklej je.' : 'Nie udało się przenieść pytania'); return;
     }
     const file = new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], name, { type: 'image/jpeg' });
-    try { if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer:coarse)').matches) return void await navigator.share({ files: [file], text }); } catch (e) { if (e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(text); } catch { /* schowek zablokowany */ }
+    let copied = true; try { await navigator.clipboard.writeText(text); } catch { copied = false; }
+    try { if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer:coarse)').matches) { notify(list + (copied ? 'Pytanie jest skopiowane.' : '')); return void await navigator.share({ files: [file], text }); } } catch (e) { if (e.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    notify('Zapisano zdjęcie i skopiowano pytanie');
+    show(app ? app[0] : 'Pytanie gotowe', '<div class="stack keep"><ol class="changes"><li>Zdjęcie jest w folderze Pobrane: ' + name + '.</li><li>' + (copied ? 'Pytanie jest skopiowane.' : 'Skopiuj pytanie poniżej.') + '</li><li>Dodaj zdjęcie i wklej pytanie.</li></ol><label class="field">Pytanie<textarea readonly rows="5">' + esc(text) + '</textarea></label>' + (app ? '<a class="btn aslink" href="' + app[2] + '" target="_blank" rel="noopener">Otwórz ' + app[0] + '</a>' : '') + btn('back', 'Wróć', 'ghost') + '</div>', car.name, car);
+    $('[data-a=back]').onclick = () => choose();
   }
   start();
 }
@@ -184,7 +230,7 @@ export function openScan(ui, car) {
 export function keySheet(ui, after) {
   const { btn, esc, dlg, $ } = ui, has = !!ui.getKey(), link = 'https://aistudio.google.com/app/apikey';
   ui.show('Rozpoznawanie ze zdjęcia', '<form class="stack" autocomplete="off">' + (has ? '<div class="obs good">' + ui.ic('check', 26) + '<div><b>Rozpoznawanie jest włączone</b>Klucz jest zapisany tylko na tym urządzeniu.</div></div>' : '<p class="note">Zdjęcia rozpoznaje Gemini od Google. Potrzebny jest Twój własny klucz, wklejasz go raz.</p>') +
-    '<ol class="changes"><li>Otwórz stronę Google przyciskiem poniżej i zaloguj się.</li><li>Wybierz „Create API key” i skopiuj klucz.</li><li>Przy projekcie wybierz „Set up billing”. W Unii Google wymaga dla aplikacji wersji płatnej. Pytanie kosztuje kilka groszy.</li><li>Wróć tutaj, wklej klucz i sprawdź.</li></ol>' +
+    '<ol class="changes"><li>Otwórz stronę Google przyciskiem poniżej i zaloguj się.</li><li>Skopiuj klucz ikoną obok niego. Jeśli nie masz żadnego, wybierz „Create API key”.</li><li>Wróć tutaj, wklej klucz i sprawdź.</li></ol><div class="obs"><b>Czy to jest płatne?</b>Na planie „Free tier” Google nie pobiera opłat, ale ogranicza liczbę pytań. Opłaty zaczynają się dopiero, gdy włączysz u Google „Set up billing”. Regulamin Google wymaga planu płatnego, gdy aplikację udostępnia się innym osobom w Unii.</div>' +
     '<a class="ghost aslink" href="' + link + '"' + (ui.droid ? '' : ' target="_blank" rel="noopener"') + '>Otwórz stronę Google</a>' +
     '<label class="field">' + (has ? 'Nowy klucz' : 'Klucz') + '<input type="password" name="klucz" autocomplete="off" spellcheck="false" maxlength="300" required></label><p class="caption">Zdjęcie trafia do Google tylko wtedy, gdy naciśniesz „Sprawdź”. Razem z nim wysyłamy nazwę auta, rocznik, silnik i przebieg. Numeru rejestracyjnego nie dołączamy, ale Google zobaczy go, jeśli jest na zdjęciu. Klucza nie podawaj nikomu.</p>' +
     '<div class="error" id="error" role="alert"></div><div class="savebar">' + (has ? btn('forget', ui.ic('trash', 21), 'ghost danger', 'Usuń klucz') : '') + '<button type="submit" class="btn">Sprawdź i zapisz</button></div></form>');
