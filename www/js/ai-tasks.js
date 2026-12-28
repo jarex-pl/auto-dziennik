@@ -1,4 +1,4 @@
-// Pytania do modeli i sprawdzanie odpowiedzi. Treść pytania powstaje tutaj, więc nikt nie użyje klucza do niczego innego.
+// Pytania do modeli AI i sprawdzanie odpowiedzi.
 export const WERSJA = 1; // zwiększ po zmianie pytań: stare wyniki z pamięci przestaną być używane
 
 const tekst = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');

@@ -1,5 +1,12 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.7.0", date: "2026-12-28", changes: [
+    "Zdjęcie paragonu, faktury lub polisy samo wypełnia wpis.",
+    "Rozpoznawanie samo wybiera działający model Google, liczy limity i nie pyta drugi raz o to samo zdjęcie.",
+    "Panel „Sztuczna inteligencja” w Koncie: modele, limity, historia błędów i kto ma dostęp.",
+    "Garaż: rocznik przy nazwie auta i własna kolejność aut. Auto ze zbliżającym się terminem przeskakuje na początek.",
+    "Krótszy kafel „Zrób zdjęcie komunikatu”, a kółko na zdjęciu ustawiasz samym palcem."
+  ] },
   { version: "1.6.2", date: "2026-12-28", changes: [
     "Rozpoznawanie ze zdjęcia najpierw pyta najszybszy model Google, a gdy ten zwleka, od razu kolejne.",
     "Nazwa kontrolki lub części pojawia się na ekranie, zanim powstanie cała odpowiedź.",

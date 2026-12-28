@@ -4,5 +4,5 @@ export { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onA
   reauthenticateWithCredential, EmailAuthProvider, deleteUser } from 'firebase/auth';
 export { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator, collection, doc, query,
   where, orderBy, limit, onSnapshot, getDoc, getDocs, getDocsFromServer, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp,
-  arrayUnion, arrayRemove, deleteField, Timestamp, terminate, clearIndexedDbPersistence, waitForPendingWrites,
+  arrayUnion, arrayRemove, deleteField, increment, getDocFromServer, Timestamp, terminate, clearIndexedDbPersistence, waitForPendingWrites,
   enableNetwork, disableNetwork } from 'firebase/firestore';
