@@ -112,11 +112,19 @@ await step('kadr zdjęcia: przesuwanie i przybliżenie, stała ramka', async () 
   const bar = await a.p.locator('#dialog .savebar').boundingBox(); assert.ok(bar.y + bar.height <= 845, 'przycisk zapisu widoczny'); await a.ok(); await a.p.waitForSelector('.hero .own .fill', { state: 'attached' });
 });
 await step('wpis bez przebiegu, dzwonek i plan na przyszłość', async () => {
-  await a.tap('entryask'); await a.tap('type:warn'); await a.set('title', 'Żarówka'); await a.set('cost', '20'); await a.p.click('.bellbtn'); await a.p.click('#dialog2 [data-d]:nth-child(3)'); await a.p.click('#dialog2 [type=submit]'); await a.see('7 dni i 1 dzień wcześniej', '.bellbtn'); await a.ok(); await a.see('Żarówka');
+  await a.tap('entryask'); await a.tap('type:warn'); await a.set('title', 'Żarówka'); await a.set('cost', '20'); await a.p.click('.bellbtn'); await a.p.click('#dialog2 [data-d]:nth-child(3)'); await a.p.click('#dialog2 [type=submit]'); await a.see('Przypomnimy ', '.bellbtn'); await a.see(', 09:00', '.bellbtn'); await a.ok(); await a.see('Żarówka');
   assert.ok(!/Żarówka\s+\d+ \S+ \d{4}\s*·\s*\d/.test(await a.text())); await a.tap('page:home'); await a.see('50 200'); await a.tap('remall'); await a.see('Żarówka');
   await a.tap('page:book'); await a.p.locator('#main .item', { hasText: 'Żarówka' }).click(); await a.p.click('.bellbtn'); await a.p.click('#dialog2 [data-r]'); await a.see('Ustaw przypomnienie', '.bellbtn'); await a.ok(); await a.tap('remall'); await a.gone('Żarówka');
   await a.tap('page:home'); await a.tap('entryask'); await a.set('title', 'Klocki hamulcowe'); await a.set('date', plus(5)); await a.see('To plan na przyszłość', '#dialog'); await a.shot('plan'); await a.ok(); await a.see('Klocki hamulcowe'); await a.see('Za 5 dni');
   await a.p.locator('#main .item', { hasText: 'Klocki' }).click(); await a.tapLike('delete:'); await a.tapLike('confirm:'); await a.gone('Klocki');
+});
+await step('przypomnienie liczy się od terminu we wpisie', async () => {
+  const day = (iso) => a.p.evaluate((x) => new Date(x + 'T12:00:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' }), iso), boxes = () => a.p.locator('#dialog2 .aheads input').evaluateAll((l) => l.filter((i) => i.checked).map((i) => +i.value)), until = plus(100);
+  await a.tap('page:home'); await a.tap('entryask'); await a.tap('type:shield'); await a.set('title', 'Polisa próbna'); await a.set('cost', '1'); await a.set('until', until); await a.see('Przypomnimy 7 dni i 1 dzień wcześniej', '.bellbtn');
+  await a.p.click('.bellbtn'); await a.see('Ile wcześniej przypomnieć?', '#dialog2'); await a.see('Polisa próbna', '#dialog2'); assert.equal(await a.p.locator('#dialog2 input[type=date], #dialog2 [data-d]').count(), 0); assert.deepEqual(await boxes(), [10080, 1440]); await a.see(await day(plus(93)), '#dialog2'); await a.see(await day(plus(70)), '#dialog2'); await a.shot('przypomnienie');
+  await a.p.locator('#dialog2 .check', { hasText: '30 dni' }).click(); await a.p.locator('#dialog2 .check', { hasText: '1 dzień' }).click(); await a.p.click('#dialog2 [type=submit]'); await a.see('30 dni i 7 dni wcześniej', '.bellbtn'); await a.ok(); await a.see('Polisa próbna');
+  await a.tap('remall'); await a.see('Polisa próbna'); assert.equal((await a.text()).split('Polisa próbna').length, 2, 'jeden termin, bez osobnego przypomnienia'); await a.p.locator('#main .item', { hasText: 'Polisa próbna' }).click(); assert.deepEqual(await a.p.locator('#notifyChips .sel').allInnerTexts(), ['7 dni', '30 dni']); await a.tap('close');
+  await a.tap('page:book'); await a.p.locator('#main .item', { hasText: 'Polisa próbna' }).click(); await a.see('30 dni i 7 dni wcześniej', '.bellbtn'); await a.tapLike('delete:'); await a.tapLike('confirm:'); await a.gone('Polisa próbna');
 });
 await step('dane zostają po zamknięciu i otwarciu', async () => { await a.tap('page:cost'); await a.p.reload(); await a.see('Toyota Test', '.hero'); await a.tap('page:book'); await a.see('1 200 zł'); });
 await step('praca bez internetu', async () => {

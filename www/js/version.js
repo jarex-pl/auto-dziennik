@@ -1,5 +1,10 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.7.2", date: "2026-12-28", changes: [
+    "Przypomnienie we wpisie liczy się od terminu, który wpisałeś: wybierasz tylko, ile wcześniej, i widzisz konkretne dni.",
+    "Na ekranie auta data terminu jest w drugim wierszu.",
+    "Napisy nie prześwitują już pod górnym i dolnym paskiem."
+  ] },
   { version: "1.7.1", date: "2026-12-28", changes: [
     "Numer VIN w danych auta. Widać go na ekranie auta, a dotknięcie go kopiuje.",
     "Niższe kafle z przebiegiem i kosztami."

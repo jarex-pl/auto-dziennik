@@ -145,6 +145,8 @@ const pressure=(e,c)=>Math.min(e.date?diff(e.date)+(e.time?Number(e.time.slice(0
 const allTerms=()=>cars.flatMap(c=>c.rem.map(e=>({e,c}))).sort((a,b)=>pressure(a.e,a.c)-pressure(b.e,b.c));
 const nearKm=(e,km)=>!e.date||(!!e.km&&(e.km-km)/10000<diff(e.date)/365);
 const termText=e=>e.time?dt(e.date,true)+', '+e.time:e.date&&e.km?'Do '+dt(e.date)+' lub '+loc(e.km)+' km':e.date?termWord(e.t)+dt(e.date,true):'Do '+loc(e.km)+' km';
+/** Termin na ekranie auta: słowo w pierwszym wierszu, data w drugim. Data nigdy nie łamie się w połowie. */
+const termHtml=(e,split)=>{const gap=split?'<br>':' ',nb=x=>'<span class="nb">'+x+'</span>';return e.time||!e.date?nb(termText(e)):e.km?nb('Do '+dt(e.date))+gap+nb('lub '+loc(e.km)+' km'):termWord(e.t).trim()+gap+nb(dt(e.date,true))};
 const termWord=t=>untilTypes.includes(t)?'Ważne do ':'Do ';
 function remLeft(e,km=mileage()){
 const byKm=nearKm(e,km),gap=byKm?e.km-km:diff(e.date);
@@ -153,13 +155,13 @@ return !byKm?(gap===0?'Dzisiaj':gap===1?'Jutro':gap===-1?'Wczoraj':(gap>0?'Za ':
 function reminder(e,c=car(),named=false,brief=false){
 const km=kmOf(c),gap=nearKm(e,km)?e.km-km:diff(e.date),hot=urgent(e,c),color=gap<0?'#ff8b89':hot?'#ffc177':'#6de7c6';
 const left=remLeft(e,km);
-return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+'</small>'+(c.plate?plate(c):''):'')+'<small>'+termText(e)+'</small>'+(e.place&&!brief?'<small>'+esc(e.place)+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item'+(hot?gap<0?' late':' hot':''));
+return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+'</small>'+(c.plate?plate(c):''):'')+'<small>'+termHtml(e,!named)+'</small>'+(e.place&&!brief?'<small>'+esc(e.place)+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item'+(hot?gap<0?' late':' hot':''));
 }
 const reminders=()=>[...car().rem].sort((a,b)=>(Number(!!urgent(b))-Number(!!urgent(a)))||((a.date&&b.date)?(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')):a.date?-1:b.date?1:a.km-b.km));
 // Powiadomienia: ile minut przed terminem. Bez godziny liczymy od 9:00 w dniu terminu.
-const NOTIFY={timed:[[30,'30 minut'],[60,'1 godzina'],[120,'2 godziny'],[1440,'1 dzień'],[2880,'2 dni'],[10080,'7 dni']],day:[[0,'Tego dnia'],[1440,'1 dzień'],[10080,'7 dni'],[20160,'14 dni'],[43200,'30 dni']]};
+const NOTIFY={timed:[[0,'O tej godzinie'],[30,'30 minut'],[60,'1 godzina'],[120,'2 godziny'],[1440,'1 dzień'],[2880,'2 dni'],[10080,'7 dni']],day:[[0,'Tego dnia'],[1440,'1 dzień'],[10080,'7 dni'],[20160,'14 dni'],[43200,'30 dni']]};
 const defaultNotify=e=>e.time?[1440,60]:[10080,1440],notifyOf=e=>e.date?(e.notify||defaultNotify(e)):[];
-const notifyText=n=>{const l=n.map(m=>[...NOTIFY.timed,...NOTIFY.day].find(x=>x[0]===m)?.[1]||m+' minut').map(x=>x[0].toLowerCase()+x.slice(1));return n.length===1&&n[0]===0?'tego dnia':(l.length>1?l.slice(0,-1).join(', ')+' i '+l.at(-1):l[0])+' wcześniej'};
+const notifyText=n=>{const l=n.map(m=>[...NOTIFY.day,...NOTIFY.timed].find(x=>x[0]===m)?.[1]||m+' minut').map(x=>x[0].toLowerCase()+x.slice(1));return n.length===1&&n[0]===0?'tego dnia':(l.length>1?l.slice(0,-1).join(', ')+' i '+l.at(-1):l[0])+' wcześniej'};
 const termAt=e=>new Date(e.date+'T'+(e.time||'09:00')+':00').getTime();
 function empty(s,action,title){return '<div class="empty">'+s+(action?btn(action,ic('plus',17)+title,'txtbtn'):'')+'</div>'}
 function section(title,link,act,body,cls=''){return '<section class="'+cls+'"><div class="sectiontop"><h2>'+title+'</h2>'+btn(act,link,'txtbtn')+'</div><div class="panel">'+body+'</div></section>'}
@@ -324,7 +326,7 @@ btn('bell',ic('bell',20)+'<span id="bellText">Ustaw przypomnienie</span>','ghost
 if(!d.title)return error('Uzupełnij nazwę wpisu.');
 if(d.date>today){
 if(old)return error('Ten wpis już się odbył, więc data nie może być w przyszłości. Zaplanuj nowy termin.');
-const e={id:store.newId(),t:d.t,title:d.title,date:d.date,time:d.planTime||'10:00',...(d.note?{place:d.note.slice(0,80)}:{})},n=bell?.notify??defaultNotify(e);if(JSON.stringify(n)!==JSON.stringify(defaultNotify(e)))e.notify=n;
+const e={id:store.newId(),t:d.t,title:d.title,date:d.date,time:d.planTime||'10:00',...(d.note?{place:d.note.slice(0,80)}:{})},n=ahead??defaultNotify(e);if(JSON.stringify(n)!==JSON.stringify(defaultNotify(e)))e.notify=n;
 change('nowy termin: '+e.title,c=>{c.rem=[...c.rem.filter(k=>k.id!==pre?.term),e]});page='rem';remAll=false;done('Zaplanowano w Terminach',true);if(n.length)askNotify();return
 }
 const km=+d.km||0;
@@ -340,48 +342,65 @@ let next=null;
 if(isOil(d.t,d.title)&&d.oilOn){next={m:+d.oilM||0,km:+d.oilKm||0};if(!next.m&&!next.km)return error('Podaj, za ile miesięcy lub kilometrów wymienić olej.')}
 const row={next,by:old?.by||store.me().uid,at:old?.at||Date.now(),id:old?.id||store.newId(),t:d.t,title:d.title,km,date:d.date,cost:Math.round(readDec(d.cost)*100),l:d.t==='fuel'&&d.l?readDec(d.l):null,until,note:d.note};
 change((old?'zmiana wpisu: ':'nowy wpis: ')+row.title,c=>{c.entries=[...rest,row];if(next)c.oil=next;if(pre?.term)c.rem=c.rem.filter(k=>k.id!==pre.term);linkTerm(c,row,old);
-if(bellSet){const m=c.rem.find(k=>k.src==='w:'+row.id);c.rem=c.rem.filter(k=>k!==m);if(bell){const e={id:m?.id||store.newId(),t:row.t,title:row.title,date:bell.date,src:'w:'+row.id,...(bell.time?{time:bell.time}:{})};if(JSON.stringify(bell.notify)!==JSON.stringify(defaultNotify(e)))e.notify=bell.notify;c.rem.push(e)}}});
-if(bellSet&&bell?.notify.length)askNotify();
+if(aheadSet){const m=c.rem.find(k=>k.src===row.id);if(m){delete m.notify;if(JSON.stringify(ahead)!==JSON.stringify(defaultNotify(m)))m.notify=ahead;c.rem=c.rem.filter(k=>k.src!=='w:'+row.id)}}
+else if(bellSet){const m=c.rem.find(k=>k.src==='w:'+row.id);c.rem=c.rem.filter(k=>k!==m);if(bell){const e={id:m?.id||store.newId(),t:row.t,title:row.title,date:bell.date,src:'w:'+row.id,...(bell.time?{time:bell.time}:{})};if(JSON.stringify(bell.notify)!==JSON.stringify(defaultNotify(e)))e.notify=bell.notify;c.rem.push(e)}}});
+if(aheadSet?ahead.length:bellSet&&bell)askNotify();
 if(!old){page='book';ft='all';q='';histPeriod='all'}done('Zapisano wpis',!old)
 },old?'Zapisz zmiany':'Zapisz wpis',old?'delete:entries:'+id:'');
 const f=$('dialog form').elements,linked=old&&car().rem.find(k=>k.src==='w:'+old.id);let auto=!old?.until&&!pre?.until,bell=linked?{date:linked.date,time:linked.time||'',notify:notifyOf(linked)}:null,bellSet=false;
+const own=old&&car().rem.find(k=>k.src===old.id);let ahead=own?.date?notifyOf(own):null,aheadSet=false;
+/** Termin, który już wynika z wpisu: planowana wizyta, „Ważne do” albo następna wymiana oleju. Od niego liczymy przypomnienie. */
+const known=()=>{
+const t=f.t.value,title=f.title.value.trim()||types[t][0];
+if(!old&&f.date.value>today)return {t,title,date:f.date.value,time:f.planTime.value||'10:00'};
+if(untilTypes.includes(t)&&f.until.value>=today)return {t,title,date:f.until.value};
+if(isOil(t,title)&&f.oilOn.checked){const n=i=>+f[i].value.replace(/\s/g,''),e=oilTerm({date:f.date.value||today,km:0,next:{m:n('oilM'),km:0}});if(e.date>=today)return {t,title:'Następna wymiana oleju',date:e.date}}
+return null
+};
 const plan=()=>{
 const p=!old&&f.date.value>today;$('#planBox').hidden=!p;$('#kmInfo').hidden=p;f.cost.required=!p;f.km.disabled=p;$('dialog form [type=submit]').textContent=p?'Zaplanuj':old?'Zapisz zmiany':'Zapisz wpis';
-const e=p?{date:f.date.value,time:f.planTime.value,notify:bell?.notify??defaultNotify({time:1})}:bell;
-$('#bellText').textContent=e?(p?'Powiadomienie: ':termText({t:'other',...e}).replace(/^Do /,'')+' · ')+(e.notify.length?notifyText(e.notify):'bez powiadomienia'):'Ustaw przypomnienie';$('.bellbtn').classList.toggle('on',!!e)
+const k=known(),n=k&&(ahead??defaultNotify(k));
+$('#bellText').textContent=k?(n.length?'Przypomnimy '+notifyText(n):'Bez przypomnienia'):bell?'Przypomnimy '+dt(bell.date,true)+(bell.time?', '+bell.time:''):'Ustaw przypomnienie';$('.bellbtn').classList.toggle('on',!!(k?n.length:bell))
 };
 $('.bellbtn').onclick=()=>{
-const p=!old&&f.date.value>today;
-bellSheet(p?{date:f.date.value,time:f.planTime.value||'10:00',notify:bell?.notify??defaultNotify({time:1})}:bell,!!bell&&!p,b=>{bell=b;bellSet=true;if(p&&b){f.date.value=b.date;f.planTime.value=b.time||'10:00'}plan()})
+const k=known();
+if(k)aheadSheet(k,ahead??defaultNotify(k),n=>{ahead=n;aheadSet=true;plan()});else bellSheet(bell,!!bell,b=>{bell=b;bellSet=true;plan()})
 };
 $('dialog form').addEventListener('input',plan);plan();
 f.until.oninput=()=>{auto=!f.until.value};
-f.date.addEventListener('input',()=>{if(auto)f.until.value=validUntil(f.date.value,f.t.value)});
+f.date.addEventListener('input',()=>{if(auto)f.until.value=validUntil(f.date.value,f.t.value);plan()});
 const oil=()=>{
 const on=isOil(f.t.value,f.title.value)&&!(f.date.value>today);$('#oilBox').hidden=!on;if(!on)return;
 $('#oilFields').hidden=!f.oilOn.checked;
 const n=i=>+f[i].value.replace(/\s/g,''),e={date:f.date.value||today,km:n('km')||mileage(),next:{m:n('oilM'),km:n('oilKm')}};
 $('#oilInfo').textContent=e.next.m||e.next.km?'Następna wymiana: '+termText({t:'wrench',...oilTerm(e)}).toLowerCase()+(e.next.m&&e.next.km?', co nastąpi pierwsze.':'.'):''
 };
-$('dialog form').addEventListener('input',oil);oil();f.oilOn.sync=oil;
-f.until.fill=()=>{if(auto)f.until.value=validUntil(f.date.value,f.t.value)}
+$('dialog form').addEventListener('input',oil);oil();f.oilOn.sync=()=>{oil();plan()};
+f.until.fill=()=>{if(auto)f.until.value=validUntil(f.date.value,f.t.value)};plan()
 }
-/** Drugie okno nad formularzem wpisu: kiedy i jak przypomnieć. */
-function bellSheet(now,canRemove,onSet){
-const d2=$('#dialog2'),picked=new Set(now?.notify??defaultNotify({})),st={date:now?.date||day(7),time:now?.time||''};let touched=!!now;
-d2.innerHTML='<div class="sheethead row"><h2 id="dialog2Title">Kiedy przypomnieć?</h2><button type="button" class="circle" aria-label="Zamknij" data-x>'+ic('x',22)+'</button></div><div class="sheetbody"><form class="stack"><div class="wrap">'+[['Jutro',day(1)],['Za tydzień',day(7)],['Za miesiąc',addMonths(today,1)],['Za pół roku',addMonths(today,6)],['Za rok',addMonths(today,12)]].map(([n,v])=>'<button type="button" class="chip" data-d="'+v+'">'+n+'</button>').join('')+'</div>'+two('<label class="field">Data<input type="date" name="date" required min="'+today+'" max="2200-01-01" value="'+st.date+'"></label>','<label class="field">Godzina<input type="time" name="time" value="'+st.time+'"></label>')+'<div><div class="legend">Powiadom wcześniej</div><div class="wrap" data-n></div><p class="caption" style="margin-top:10px">'+(droidVersion>1?'Bez godziny powiadomienie przyjdzie o 9:00.':droid?'Powiadomienia zadziałają po zainstalowaniu nowej aplikacji (Konto).':'Na telefonie powiadomienia wysyła aplikacja na Androida.')+'</p></div><div class="savebar">'+(canRemove?'<button type="button" class="ghost danger" aria-label="Usuń przypomnienie" data-r>'+ic('trash',21)+'</button>':'')+'<button type="submit" class="btn">Ustaw</button></div></form></div>';
-const f=d2.querySelector('form').elements,close=()=>d2.close();
-const draw=()=>{
-const list=f.time.value?NOTIFY.timed:NOTIFY.day;if(!touched){picked.clear();defaultNotify({time:f.time.value}).forEach(m=>picked.add(m))}else for(const m of [...picked])if(!list.some(x=>x[0]===m))picked.delete(m);
-d2.querySelector('[data-n]').innerHTML=list.map(([m,n])=>'<button type="button" class="chip '+(picked.has(m)?'sel':'')+'" aria-pressed="'+picked.has(m)+'" data-m="'+m+'">'+n+'</button>').join('');
-d2.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{touched=true;const m=+b.dataset.m;picked.has(m)?picked.delete(m):picked.add(m);b.classList.toggle('sel',picked.has(m));b.setAttribute('aria-pressed',picked.has(m))});
-d2.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('sel',b.dataset.d===f.date.value))
-};
-d2.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{f.date.value=b.dataset.d;draw()});f.date.oninput=f.time.oninput=draw;draw();
-d2.querySelector('[data-x]').onclick=close;if(canRemove)d2.querySelector('[data-r]').onclick=()=>{onSet(null);close()};
-d2.querySelector('form').onsubmit=e=>{e.preventDefault();onSet({date:f.date.value,time:f.time.value,notify:[...picked].sort((a,b)=>b-a)});close()};
+/** Drugie okno nad formularzem wpisu. */
+function overSheet(title,html,remove=''){
+const d2=$('#dialog2'),close=()=>d2.close();
+d2.innerHTML='<div class="sheethead row"><h2 id="dialog2Title">'+title+'</h2><button type="button" class="circle" aria-label="Zamknij" data-x>'+ic('x',22)+'</button></div><div class="sheetbody"><form class="stack">'+html+'<div class="savebar">'+remove+'<button type="submit" class="btn">Ustaw</button></div></form></div>';
+d2.querySelector('[data-x]').onclick=close;
 d2.onclick=e=>{if(e.target!==d2)return;const q=d2.getBoundingClientRect();if(e.clientY<q.top||e.clientX<q.left||e.clientX>q.right||e.clientY>q.bottom)close()};
-d2.showModal()
+d2.showModal();return {d2,close}
+}
+const phoneNote=()=>droidVersion>1?'':'<p class="caption">'+(droid?'Powiadomienia zadziałają po zainstalowaniu nowej aplikacji (Konto).':'Powiadomienia na telefonie wysyła aplikacja na Androida.')+'</p>';
+/** Termin jest znany: pytamy tylko, ile wcześniej przypomnieć, i pokazujemy konkretne dni. */
+function aheadSheet(e,now,onSet){
+const list=[...(e.time?NOTIFY.timed:NOTIFY.day)].reverse(),label=(m,n)=>m?n+' wcześniej':n,at=m=>{const d=new Date(termAt(e)-m*60000);return {past:d<new Date(),text:dt(dateStr(d))+(e.time?', '+d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'')}};
+const {d2,close}=overSheet('Ile wcześniej przypomnieć?','<div class="obs"><b>'+esc(e.title)+'</b>'+(e.time?dt(e.date,true)+', '+e.time:untilTypes.includes(e.t)?'Ważne do '+dt(e.date,true):dt(e.date,true))+'</div><div class="aheads">'+list.map(([m,n])=>{const x=at(m);return '<label class="check"><input type="checkbox" value="'+m+'" '+(now.includes(m)&&!x.past?'checked':'')+(x.past?' disabled':'')+'><span class="grow">'+label(m,n)+'</span><small>'+(x.past?'już minęło':x.text)+'</small></label>'}).join('')+'</div>'+(e.time?'':'<p class="caption">Powiadomienie przyjdzie o 9:00.</p>')+phoneNote());
+d2.querySelector('form').onsubmit=ev=>{ev.preventDefault();onSet([...d2.querySelectorAll('.aheads input:checked')].map(i=>+i.value).sort((a,b)=>b-a));close()}
+}
+/** Wpis bez własnego terminu: użytkownik wybiera dzień i wtedy dostaje przypomnienie. */
+function bellSheet(now,canRemove,onSet){
+const quick=[['Jutro',day(1)],['Za tydzień',day(7)],['Za miesiąc',addMonths(today,1)],['Za pół roku',addMonths(today,6)],['Za rok',addMonths(today,12)]];
+const {d2,close}=overSheet('Którego dnia przypomnieć?','<div class="wrap">'+quick.map(([n,v])=>'<button type="button" class="chip" data-d="'+v+'">'+n+'</button>').join('')+'</div>'+two('<label class="field">Dzień<input type="date" name="date" required min="'+today+'" max="2200-01-01" value="'+(now?.date||day(7))+'"></label>','<label class="field">Godzina<input type="time" name="time" value="'+(now?.time||'09:00')+'" required></label>')+phoneNote(),canRemove?'<button type="button" class="ghost danger" aria-label="Usuń przypomnienie" data-r>'+ic('trash',21)+'</button>':'');
+const f=d2.querySelector('form').elements,draw=()=>d2.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('sel',b.dataset.d===f.date.value));
+d2.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{f.date.value=b.dataset.d;draw()});f.date.oninput=draw;draw();
+if(canRemove)d2.querySelector('[data-r]').onclick=()=>{onSet(null);close()};
+d2.querySelector('form').onsubmit=e=>{e.preventDefault();if(new Date(f.date.value+'T'+f.time.value)<new Date())return notify('Wybierz przyszłą godzinę');onSet({date:f.date.value,time:f.time.value,notify:[0]});close()}
 }
 function remindForm(id){
 const r=car().rem.find(x=>x.id===id);
@@ -390,7 +409,7 @@ const kinds=[['Wizyta u mechanika','wrench','date',1],['Ubezpieczenie OC','shiel
 const start=r?(()=>{const a=kinds.findIndex(k=>k[0]===r.title&&!!r.time===!!k[3]),b=kinds.findIndex(k=>k[1]===r.t&&!!k[3]===!!r.time);return a>=0?a:b>=0?b:kinds.length-(r.time?2:1)})():0;
 let picked=new Set(r?notifyOf(r):[]),touched=!!r?.notify,dateSet=false;
 form(r?'Edytuj termin':'Dodaj termin','<label class="field">Rodzaj<span class="sel"><select name="kind">'+kinds.map((k,i)=>'<option value="'+i+'" '+(start===i?'selected':'')+'>'+k[0]+'</option>').join('')+'</select>'+ic('down',18)+'</span></label>'+field('Nazwa','title',r?.title||kinds[0][0])+
-'<div id="basisBox"><label class="field">Przypomnij według<span class="sel"><select name="basis"><option value="date">Daty</option><option value="km" '+(r?.km&&!r.date?'selected':'')+'>Przebiegu</option><option value="both" '+(r?.km&&r.date?'selected':'')+'>Daty lub przebiegu (co pierwsze)</option></select>'+ic('down',18)+'</span></label></div><div id="limit" class="stack"></div><div id="notifyBox"><div class="legend">Powiadom wcześniej</div><div class="wrap" id="notifyChips"></div><p class="caption" id="notifyInfo"></p></div>'+
+'<div id="basisBox"><label class="field">Przypomnij według<span class="sel"><select name="basis"><option value="date">Daty</option><option value="km" '+(r?.km&&!r.date?'selected':'')+'>Przebiegu</option><option value="both" '+(r?.km&&r.date?'selected':'')+'>Daty lub przebiegu (co pierwsze)</option></select>'+ic('down',18)+'</span></label></div><div id="limit" class="stack"></div><div id="notifyBox"><div class="legend">Ile wcześniej przypomnieć?</div><div class="wrap" id="notifyChips"></div><p class="caption" id="notifyInfo"></p></div>'+
 (r?btn('termdone:'+r.id,ic('check',19)+'Zrobione, dodaj wpis','ghost'):'')+(r?.date&&!droid?btn('ics:'+r.id,ic('calendar',19)+'Dodaj do kalendarza telefonu','ghost'):''),d=>{
 if(!d.title)return error('Uzupełnij nazwę.');
 const visit=!!kinds[+d.kind][3],basis=visit?'date':d.basis,row={id:r?.id||store.newId(),t:kinds[+d.kind][1],title:d.title,...(basis!=='km'?{date:d.date}:{}),...(basis!=='date'?{km:+d.km}:{}),...(visit?{time:d.time}:{}),...(visit&&d.place?{place:d.place}:{})};
