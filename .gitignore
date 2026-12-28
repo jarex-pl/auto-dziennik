@@ -7,3 +7,4 @@ gradle.txt
 android/.gradle/
 android/**/build/
 *.jks
+.wrangler/
