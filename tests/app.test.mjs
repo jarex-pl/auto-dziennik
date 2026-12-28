@@ -59,6 +59,20 @@ async function phone(name, url = URL0, droid = 0) {
 }
 const stamp = Date.now(), mailA = `ola${stamp}@example.com`, mailB = `marek${stamp}@example.com`, PASS = 'test-haslo-123';
 const plus = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+const CZESC = { nazwa: 'Kontrolka ciśnienia oleju', co_to: 'Ostrzega o zbyt niskim ciśnieniu <b>oleju</b>.', pilnosc: 'stop', jazda: 'Nie jedź dalej.', przyczyny: ['Niski poziom oleju: ubytek', { nazwa: 'Czujnik', opis: 'uszkodzony' }], co_zrobic: ['Wyłącz silnik'], dla_tego_modelu: 'W tym silniku sprawdź czujnik.', pewnosc: 'wysoka', lepsze_zdjecie: '' };
+const DOKUMENT = { czytelnosc: 'dobra', rodzaj: 'fuel', tytul: 'Tankowanie Pb95', data: plus(-2), kwota: 254.3, przebieg: 1500, litry: 41.25, wazne_do: '', opis: 'Stacja testowa', brakuje: [], pewnosc: 'wysoka' };
+const LITE = 'gemini-3.5-flash-lite', LITE1 = 'gemini-3.1-flash-lite', LITE2 = 'gemini-2.5-flash-lite', F6 = 'gemini-3.6-flash', F8 = 'gemini-3.8-flash', KEY = 'TEST-klucz-1234567890-abcdef';
+/** Udawany Google: reply(model, ile razy pytany, treść) zwraca obiekt odpowiedzi, kod błędu albo [kod, treść błędu]. */
+const ai = { asked: [], reply: null, now: 0, top: 0, connect: (ctx) => ctx.route('https://generativelanguage.googleapis.com/**', async (r) => {
+  const q = r.request(), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, out = (status, body, contentType = 'application/json') => r.fulfill({ status, headers, contentType, body: typeof body === 'string' ? body : JSON.stringify(body) }).catch(() => {});
+  if (q.method() === 'OPTIONS') return out(204, '');
+  if (q.headers()['x-goog-api-key'] !== KEY) return out(400, { error: { message: 'API key not valid. Please pass a valid API key.' } });
+  const model = /models\/([^:?]+)/.exec(q.url())[1]; if (q.method() === 'GET') return model === LITE2 ? out(404, { error: { message: 'not found' } }) : out(200, {});
+  const body = q.postDataJSON(); ai.asked.push({ model, body }); ai.top = Math.max(ai.top, ++ai.now); const o = await ai.reply(model, ai.asked.filter((x) => x.model === model).length, body); ai.now--;
+  if (o === 'cisza') return; if (typeof o === 'number') return out(o, { error: { code: o, message: 'Błąd próbny' } }); if (Array.isArray(o)) return out(o[0], { error: { code: o[0], message: o[1], details: o[2] || [] } });
+  const t = '```json\n' + JSON.stringify(o) + '\n```', part = (text, thought) => 'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text, ...(thought ? { thought } : {}) }] } }] }) + '\r\n\r\n'; return out(200, part('myśli {', true) + part(t.slice(0, 50)) + part(t.slice(50)), 'text/event-stream');
+}) };
+const DAY429 = [429, 'Quota exceeded', [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }]], MIN429 = [429, 'Quota exceeded', [{ violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }, { retryDelay: '0.3s' }]];
 const a = await phone('Ola'); let b, code;
 async function signUp(x, name, mail) { await x.tap('newbase'); await x.set('name', name); await x.set('email', mail); await x.set('password', PASS); await x.ok(); }
 
@@ -191,20 +205,6 @@ await step('aplikacja na Androida: dane widgetów, powiadomienia, otwieranie', a
   await d.p.evaluate((k) => window.autoOpen({ go: 'add', car: k, id: '' }), c.id); await d.see('Dodaj wpis', '#dialogTitle'); await d.p.evaluate(() => window.autoBack());
   await d.tap('account'); await d.see('Widgety na ekranie', '#dialog'); await d.tap('notify'); await d.see('Powiadomienia są włączone', '#dialog'); await d.tap('close');
 });
-const CZESC = { nazwa: 'Kontrolka ciśnienia oleju', co_to: 'Ostrzega o zbyt niskim ciśnieniu <b>oleju</b>.', pilnosc: 'stop', jazda: 'Nie jedź dalej.', przyczyny: ['Niski poziom oleju: ubytek', { nazwa: 'Czujnik', opis: 'uszkodzony' }], co_zrobic: ['Wyłącz silnik'], dla_tego_modelu: 'W tym silniku sprawdź czujnik.', pewnosc: 'wysoka', lepsze_zdjecie: '' };
-const DOKUMENT = { czytelnosc: 'dobra', rodzaj: 'fuel', tytul: 'Tankowanie Pb95', data: plus(-2), kwota: 254.3, przebieg: 1500, litry: 41.25, wazne_do: '', opis: 'Stacja testowa', brakuje: [], pewnosc: 'wysoka' };
-const LITE = 'gemini-3.5-flash-lite', LITE1 = 'gemini-3.1-flash-lite', LITE2 = 'gemini-2.5-flash-lite', F6 = 'gemini-3.6-flash', F8 = 'gemini-3.8-flash', KEY = 'TEST-klucz-1234567890-abcdef';
-/** Udawany Google: reply(model, ile razy pytany, treść) zwraca obiekt odpowiedzi, kod błędu albo [kod, treść błędu]. */
-const ai = { asked: [], reply: null, now: 0, top: 0, connect: (ctx) => ctx.route('https://generativelanguage.googleapis.com/**', async (r) => {
-  const q = r.request(), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, out = (status, body, contentType = 'application/json') => r.fulfill({ status, headers, contentType, body: typeof body === 'string' ? body : JSON.stringify(body) }).catch(() => {});
-  if (q.method() === 'OPTIONS') return out(204, '');
-  if (q.headers()['x-goog-api-key'] !== KEY) return out(400, { error: { message: 'API key not valid. Please pass a valid API key.' } });
-  const model = /models\/([^:?]+)/.exec(q.url())[1]; if (q.method() === 'GET') return model === LITE2 ? out(404, { error: { message: 'not found' } }) : out(200, {});
-  const body = q.postDataJSON(); ai.asked.push({ model, body }); ai.top = Math.max(ai.top, ++ai.now); const o = await ai.reply(model, ai.asked.filter((x) => x.model === model).length, body); ai.now--;
-  if (o === 'cisza') return; if (typeof o === 'number') return out(o, { error: { code: o, message: 'Błąd próbny' } }); if (Array.isArray(o)) return out(o[0], { error: { code: o[0], message: o[1], details: o[2] || [] } });
-  const t = '```json\n' + JSON.stringify(o) + '\n```', part = (text, thought) => 'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text, ...(thought ? { thought } : {}) }] } }] }) + '\r\n\r\n'; return out(200, part('myśli {', true) + part(t.slice(0, 50)) + part(t.slice(50)), 'text/event-stream');
-}) };
-const DAY429 = [429, 'Quota exceeded', [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }]], MIN429 = [429, 'Quota exceeded', [{ violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }, { retryDelay: '0.3s' }]];
 await step('co to jest: zdjęcie, zaznaczenie, klucz, odpowiedź, pamięć i zapis', async () => {
   const s = await phone('Skan'); await ai.connect(s.ctx); ai.reply = () => CZESC;
   await signUp(s, 'Skan', `skan${stamp}@example.com`); await s.see('Twój garaż jest pusty');
@@ -238,7 +238,7 @@ await step('AI: przełączanie modeli, limity, ponawianie, kolejka i pamięć', 
   const run = async (reply, bodies, { set = {}, keep = false, wait = 0, together = false } = {}) => {
     ai.asked.length = 0; ai.top = ai.now = 0; ai.reply = reply;
     const out = await s.p.evaluate(async ({ bodies, set, keep, wait, together }) => {
-      const m = await import('/js/ai.js'); m.speed.k = 0.02; if (!keep) { for (const k of Object.keys(localStorage)) if (/ai-(dzien|przerwy|wyniki|bledy)/.test(k)) localStorage.removeItem(k); m.me.set = { ...m.DEFAULTS, ...set }; }
+      const m = await import('/js/ai.js'); m.speed.k = 0.02; if (!keep) { for (const k of Object.keys(localStorage)) if (/ai-(dzien|przerwy|wyniki|bledy)/.test(k)) localStorage.removeItem(k); await m.load(true); m.me.cloud = false; m.me.set = { ...m.DEFAULTS, ...set }; }
       const one = async (b) => { const ev = []; try { const r = await m.analyse({ typ: 'czesc', auto: { nazwa: 'Audi', rocznik: 2010, silnik: '3.0', km: 312400 }, uwagi: '', zaznaczone: false, ...b }, new AbortController().signal, (e) => ev.push(e)); return { ev, model: r.model, wynik: r.wynik, old: !!r.zPamieci }; } catch (e) { return { ev, code: e.code, detail: e.detail, until: e.until }; } };
       let out = []; if (together) out = await Promise.all(bodies.map(one)); else for (const b of bodies) { out.push(await one(b)); if (wait) await new Promise((r) => setTimeout(r, wait)); }
       return { out, use: m.usage(), errors: m.errors().length };
