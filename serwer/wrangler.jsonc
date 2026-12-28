@@ -1,0 +1,13 @@
+{
+  // Serwer AI AutoDziennika. Klucz Google (GEMINI_KEY) i adres administratora (ADMIN_EMAIL)
+  // dodaje się w panelu Cloudflare jako „Secret”. Nigdy nie wpisuj ich do tego pliku.
+  "name": "auto-dziennik-ai",
+  "main": "index.js",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": true,
+  "keep_vars": true,
+  "vars": { "PROJEKT": "auto-dziennik-aec75", "STRONA": "https://jarex-pl.github.io" },
+  "durable_objects": { "bindings": [{ "name": "CENTRALA", "class_name": "Centrala" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Centrala"] }],
+  "observability": { "enabled": false }
+}
