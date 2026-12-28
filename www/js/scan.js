@@ -1,6 +1,5 @@
 // „Co to jest?” i odczyt dokumentów: zdjęcie, zaznaczenie palcem i odpowiedź dla konkretnego auta.
 // Ten plik wczytuje się dopiero po otwarciu tej funkcji. Zdjęcie opuszcza telefon wyłącznie po naciśnięciu przycisku.
-import { AI_URL } from './config.js';
 import * as ai from './ai.js';
 
 const GIVE_UP = 100000;
@@ -21,19 +20,19 @@ const APPS = {
 /** Otwiera funkcję. ui: narzędzia z app.js. doc: od razu odczyt dokumentu. */
 export function openScan(ui, car, doc = false) {
   const { show, btn, ic, esc, notify, dlg, $, row } = ui;
-  let pic = null, mark = null, note = '', busy = null, st = null;
-  if (AI_URL) ai.status().then((s) => { st = s; }).catch(() => {});
+  let pic = null, mark = null, note = '', busy = null; const sub = [car.name, car.year, car.engine].filter(Boolean).join(' · ');
+  ai.load().catch(() => {});
   const drop = () => { if (pic) URL.revokeObjectURL(pic.url); pic = null; };
   // Zamknięcie okna przerywa pobieranie i zwalnia pamięć.
   dlg.addEventListener('close', () => { busy?.abort(); drop(); }, { once: true });
 
   const old = ui.droid && ui.droidVersion < 4;
   function start() {
-    show(doc ? 'Odczytaj dokument' : 'Co to jest?', '<div class="stack keep">' + (AI_URL ? '<div class="wrap marks">' + btn('kind-part', 'Kontrolka lub część', 'chip' + (doc ? '' : ' sel')) + btn('kind-doc', 'Dokument', 'chip' + (doc ? ' sel' : '')) + '</div>' : '') + '<p class="note">' + (doc ? 'Zrób zdjęcie paragonu, faktury, polisy albo zaświadczenia z badania. Z odczytanych danych powstanie gotowy wpis.' : 'Zrób zdjęcie kontrolki, części albo komunikatu. Potem zaznacz palcem, o co pytasz.') + '</p>' +
+    show(doc ? 'Odczytaj dokument' : 'Co to jest?', '<div class="stack keep">' + '<div class="wrap marks">' + btn('kind-part', 'Kontrolka lub część', 'chip' + (doc ? '' : ' sel')) + btn('kind-doc', 'Dokument', 'chip' + (doc ? ' sel' : '')) + '</div>' + '<p class="note">' + (doc ? 'Zrób zdjęcie paragonu, faktury, polisy albo zaświadczenia z badania. Z odczytanych danych powstanie gotowy wpis.' : 'Zrób zdjęcie kontrolki, części albo komunikatu. Potem zaznacz palcem, o co pytasz.') + '</p>' +
       (old ? '' : btn('shot', ic('camera', 20) + 'Zrób zdjęcie')) + btn('gallery', ic('photo', 20) + 'Wybierz z galerii', old ? 'btn' : 'ghost') +
       '<input id="shot" type="file" accept="image/*" capture="environment" hidden><input id="gallery" type="file" accept="image/*" hidden><div class="error" id="error" role="alert"></div>' +
-      '<p class="caption">' + (old ? 'Żeby robić zdjęcie prosto stąd, zainstaluj nową aplikację: Konto → Sprawdź aktualizacje. Na razie zrób zdjęcie aparatem i wybierz je z galerii.' : doc ? 'Połóż dokument płasko, w dobrym świetle i zmieść go w całości.' : 'Zatrzymaj auto, zanim zrobisz zdjęcie.') + '</p></div>', car.name, car);
-    if (AI_URL) { $('[data-a=kind-part]').onclick = () => { doc = false; start(); }; $('[data-a=kind-doc]').onclick = () => { doc = true; start(); }; }
+      '<p class="caption">' + (old ? 'Żeby robić zdjęcie prosto stąd, zainstaluj nową aplikację: Konto → Sprawdź aktualizacje. Na razie zrób zdjęcie aparatem i wybierz je z galerii.' : doc ? 'Połóż dokument płasko, w dobrym świetle i zmieść go w całości.' : 'Zatrzymaj auto, zanim zrobisz zdjęcie.') + '</p></div>', sub, car);
+    $('[data-a=kind-part]').onclick = () => { doc = false; start(); }; $('[data-a=kind-doc]').onclick = () => { doc = true; start(); };
     for (const k of ['shot', 'gallery']) {
       const b = $('[data-a=' + k + ']'), i = $('#' + k);
       if (b) b.onclick = () => i.click();
@@ -52,17 +51,15 @@ export function openScan(ui, car, doc = false) {
   const view = (cls = '') => '<div class="scanpic ' + cls + '"><img alt="Twoje zdjęcie" src="' + pic.url + '" width="' + pic.w + '" height="' + pic.h + '"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + ring() + '</svg></div>';
 
   function marking() {
-    show('Zaznacz, o co pytasz', '<div class="stack keep"><p class="caption">Przesuń kółko palcem na kontrolkę lub część. Kropka zmienia jego rozmiar. Możesz też zakreślić nowe miejsce.</p>' + view() +
-      '<div class="wrap marks">' + btn('less', ic('minus', 18) + 'Mniejsze', 'chip') + btn('more', ic('plus', 18) + 'Większe', 'chip') + btn('nomark', '', 'chip') + '</div>' +
+    show('Zaznacz, o co pytasz', '<div class="stack keep"><p class="caption">Przesuń kółko palcem na właściwe miejsce. Biała kropka zmienia jego rozmiar.</p>' + view() +
       '<label class="field">Co się dzieje? (opcjonalnie)<input name="uwagi" maxlength="200" placeholder="np. zapaliła się podczas jazdy" value="' + esc(note) + '"></label>' +
-      '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('next', 'Dalej') + '</div></div>', car.name, car);
+      '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('next', 'Dalej') + '</div></div>', sub, car);
     const box = $('.scanpic'), svg = $('.scanpic svg'), input = $('[name=uwagi]'), dot = document.createElement('i');
     dot.className = 'grip'; box.append(dot);
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), long = Math.max(pic.w, pic.h);
     const fit = () => { mark.rx = clamp(mark.rx, long * 0.02 / pic.w, 0.5); mark.ry = clamp(mark.ry, long * 0.02 / pic.h, 0.5); mark.x = clamp(mark.x, 0, 1); mark.y = clamp(mark.y, 0, 1); };
     const draw = () => {
-      svg.innerHTML = ring(); dot.hidden = !mark; $('[data-a=nomark]').textContent = mark ? 'Usuń' : 'Dodaj kółko';
-      for (const k of ['less', 'more']) $('[data-a=' + k + ']').disabled = !mark;
+      svg.innerHTML = ring(); dot.hidden = !mark;
       if (mark) { dot.style.left = clamp(mark.x + mark.rx * 0.707, 0, 1) * 100 + '%'; dot.style.top = clamp(mark.y + mark.ry * 0.707, 0, 1) * 100 + '%'; }
     };
     const at = (e) => { const r = box.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1), r]; };
@@ -91,9 +88,6 @@ export function openScan(ui, car, doc = false) {
       }
       mode = ''; box.classList.remove('moving'); draw();
     };
-    const scale = (k) => () => { mark.rx *= k; mark.ry *= k; fit(); draw(); };
-    $('[data-a=less]').onclick = scale(0.8); $('[data-a=more]').onclick = scale(1.25);
-    $('[data-a=nomark]').onclick = () => { mark = mark ? null : ring0(); draw(); };
     input.oninput = () => { note = input.value.trim(); };
     $('[data-a=again]').onclick = start; $('[data-a=next]').onclick = () => choose();
     draw();
@@ -102,19 +96,21 @@ export function openScan(ui, car, doc = false) {
   /** Podgląd dokumentu przed wysłaniem. */
   function document_(message = '', detail = '') {
     show('Odczytaj dokument', '<div class="stack keep">' + view('small doc') + (message ? '<div class="error" id="error" role="alert">' + esc(message) + (detail ? '<small>' + esc(detail.slice(0, 220)) + '</small>' : '') + '</div>' : '<div id="error" hidden></div>') +
-      '<p class="caption">Po naciśnięciu „Odczytaj” zdjęcie trafi przez serwer AutoDziennika do Google. Zakryj numery kart i PESEL, jeśli są widoczne.</p><div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('read', 'Odczytaj') + '</div></div>', car.name, car);
+      '<p class="caption">Po naciśnięciu „Odczytaj” zdjęcie trafi do Google. Zakryj numery kart i PESEL, jeśli są widoczne.</p><div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('read', 'Odczytaj') + '</div></div>', sub, car);
     $('[data-a=again]').onclick = start; $('[data-a=read]').onclick = () => run();
   }
 
   /** Przed każdym pytaniem użytkownik sam wybiera: odpowiedź tutaj albo w innej aplikacji. */
   function choose(message = '', detail = '') {
-    const can = AI_URL && (!st || st.dostep && st.gotowy), sub = !st ? 'Zwykle kilka sekund' : !st.gotowy ? ai.ERRORS['brak-klucza'] : !st.dostep ? ai.ERRORS.uprawnienia : !st.wolne ? 'Dzisiejszy limit Google jest wyczerpany. Odnowi się ' + ai.when(st.odnowienie) + '.' : st.limit ? 'Dziś: ' + st.uzyte + ' z ' + st.limit + ' pytań' : 'Bez opłat, zwykle kilka sekund';
-    show('Gdzie zadać pytanie?', '<div class="stack keep">' + (message ? '<div class="error" id="error" role="alert">' + esc(message) + (detail ? '<small>Odpowiedzi Google: ' + esc(detail.slice(0, 220)) + '</small>' : '') + '</div>' + (can ? btn('retry', 'Spróbuj ponownie tutaj') : '') : '<div id="error" hidden></div>') +
-      (AI_URL ? '<div><h3>Tutaj, w AutoDzienniku</h3><div class="panel">' + row('here', 'scan', 'Sprawdź tutaj', esc(sub)) + '</div></div>' : '') +
+    const on = !!ai.me.key, u = Object.values(ai.usage()), free = u.some((x) => !['dzien', 'wylaczony', 'brak'].includes(x.why));
+    const info = !on ? 'Wymaga darmowego klucza Google. Wklejasz go raz.' : !free ? 'Dzisiejszy limit Google jest wyczerpany. Odnowi się ' + ai.when(ai.today().end) + '.' : ai.me.own ? 'Bez opłat, zwykle kilka sekund' : 'Dostęp od: ' + ai.me.from;
+    show('Gdzie zadać pytanie?', '<div class="stack keep">' + (message ? '<div class="error" id="error" role="alert">' + esc(message) + (detail ? '<small>Odpowiedzi Google: ' + esc(detail.slice(0, 220)) + '</small>' : '') + '</div>' + (on ? btn('retry', 'Spróbuj ponownie tutaj') : '') : '<div id="error" hidden></div>') +
+      '<div><h3>Tutaj, w AutoDzienniku</h3><div class="panel">' + row('here', 'scan', on ? 'Sprawdź tutaj' : 'Włącz odpowiedzi tutaj', esc(info)) + '</div></div>' +
       '<div><h3>W innej aplikacji</h3><p class="caption">Przeniesiemy zdjęcie i gotowe pytanie. Wystarczą bezpłatne wersje.</p><div class="panel">' + Object.entries(APPS).map(([k, [n, sub]]) => row('to-' + k, 'out', n, sub)).join('') + (ui.droid || navigator.share ? row('to-any', 'users', 'Inna aplikacja', 'Wybierz z listy telefonu') : '') + '</div></div>' +
-      btn('back', 'Wróć do zaznaczania', 'ghost') + '</div>', car.name, car);
+      btn('back', 'Wróć do zaznaczania', 'ghost') + '</div>', sub, car);
+    const here = $('[data-a=here]'); if (!on) ai.load().then((m) => { if (m.key && here.isConnected) choose(message, detail); }).catch(() => {});
     $('[data-a=back]').onclick = marking; if ($('[data-a=retry]')) $('[data-a=retry]').onclick = () => run();
-    if (AI_URL) { $('[data-a=here]').disabled = !can; $('[data-a=here]').onclick = () => run(); }
+    $('[data-a=here]').onclick = () => (ai.me.key ? run() : import('./ai-panel.js').then((m) => m.keySheet(ui, () => choose())));
     for (const k of [...Object.keys(APPS), 'any']) { const b = $('[data-a=to-' + k + ']'); if (b) b.onclick = async () => { b.disabled = true; try { await elsewhere(APPS[k]); } catch { notify('Nie udało się przenieść pytania. Spróbuj ponownie.'); } finally { b.disabled = false; } }; }
   }
 
@@ -122,13 +118,13 @@ export function openScan(ui, car, doc = false) {
   async function run(exact = false) {
     if (!navigator.onLine) return back(ai.ERRORS.offline);
     const ctl = new AbortController(); busy = ctl;
-    show(doc ? 'Odczytuję…' : 'Sprawdzam…', '<div class="stack keep">' + view('busy') + '<div class="note center" role="status" id="live">Wysyłam zdjęcie…</div>' + btn('stop', 'Przerwij', 'ghost') + '</div>', car.name, car);
+    show(doc ? 'Odczytuję…' : 'Sprawdzam…', '<div class="stack keep">' + view('busy') + '<div class="note center" role="status" id="live">Wysyłam zdjęcie…</div>' + btn('stop', 'Przerwij', 'ghost') + '</div>', sub, car);
     $('[data-a=stop]').onclick = () => { ctl.abort(); back(); };
     let late = false, named = false; const live = $('#live'), timer = setTimeout(() => { late = true; ctl.abort(); }, GIVE_UP), say = (t) => { if (!named) live.textContent = t; };
     const progress = (e) => {
       if (e.typ === 'czesc') { named = true; live.innerHTML = '<h3>' + esc(e.nazwa) + '</h3>' + esc(e.coTo) + '<small>Kończę odpowiedź…</small>'; return; }
       if (e.typ === 'model') { named = false; say(e.proba > 1 ? 'Poprzedni model nie odpowiedział. Pytam ' + e.model + '…' : 'Analizuje ' + e.model + '…'); }
-      else if (e.typ === 'kolejka') say('Czekasz w kolejce, miejsce ' + e.miejsce + '…');
+      else if (e.typ === 'kolejka') say('Czekasz w kolejce…');
       else if (e.typ === 'czekam') { named = false; say('Modele są zajęte. Ponowna próba za ' + e.sekundy + ' s…'); }
       else if (e.typ === 'dokladniej') say('Zdjęcie jest mało czytelne. Sprawdza je dokładniejszy ' + e.model + '…');
     };
@@ -136,10 +132,11 @@ export function openScan(ui, car, doc = false) {
       const images = doc ? [await jpeg(pic, 1600, 0.8)] : [await jpeg(pic, 960, 0.74, mark)]; if (mark) images.push(await jpeg(pic, 640, 0.84, null, mark));
       const r = await ai.analyse({ typ: doc ? 'dokument' : 'czesc', auto: { nazwa: car.name, rocznik: car.year, silnik: car.engine, km: ui.km }, uwagi: doc ? '' : note, zaznaczone: !!mark, dokladnie: exact, obrazy: images }, ctl.signal, progress);
       if (busy !== ctl || ctl.signal.aborted) return;
-      if (st?.limit && !r.zPamieci) st.uzyte++; doc ? docResult(r, exact) : result(r, exact);
+      doc ? docResult(r, exact) : result(r, exact);
     } catch (e) {
       if (busy !== ctl || (ctl.signal.aborted && !late) || !dlg.open) return;
-      ai.forget(); back(late ? ai.ERRORS.time : ai.message(e), late ? '' : e.detail);
+      if (e.code === 'brak' && doc) return import('./ai-panel.js').then((m) => m.keySheet(ui, () => document_()));
+      back(late ? 'Odpowiedź trwa zbyt długo. Spróbuj ponownie za chwilę.' : ai.message(e), late ? '' : e.detail);
     } finally { clearTimeout(timer); if (busy === ctl) busy = null; }
   }
   const source = (r) => '<p class="caption">' + (r.zPamieci ? 'Wynik z pamięci z ' + new Date(r.zPamieci).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' }) + ', bez zużycia limitu. ' : '') + 'Model: ' + esc(r.model) + '.</p>';
@@ -149,7 +146,7 @@ export function openScan(ui, car, doc = false) {
     show(esc(a.nazwa), '<div class="stack keep scanres">' + view('small') + '<div class="obs level" style="--c:' + color + '"><b>' + label + '</b>' + esc(a.jazda) + '</div>' +
       part('Co to jest', p(a.coTo)) + part('Możliwe przyczyny', l('ol', a.przyczyny)) + part('Co zrobić', l('ol', a.kroki)) + part('W tym aucie', p(a.model)) +
       '<div class="obs"><b>' + SURE[a.pewnosc] + '</b>' + (a.zdjecie ? esc(a.zdjecie) + ' ' : '') + 'To podpowiedź automatu i może się mylić. Potwierdź ją w instrukcji auta albo u mechanika.</div>' + source(r) +
-      (exact || r.dokladny ? '' : btn('exact', ic('scan', 20) + 'Sprawdź dokładniej', 'ghost')) + btn('back', 'Zmień zaznaczenie lub dopytaj', 'ghost') + '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('keep', 'Zapisz do historii') + '</div></div>', car.name, car);
+      (exact || r.dokladny ? '' : btn('exact', ic('scan', 20) + 'Sprawdź dokładniej', 'ghost')) + btn('back', 'Zmień zaznaczenie lub dopytaj', 'ghost') + '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('keep', 'Zapisz do historii') + '</div></div>', sub, car);
     if ($('[data-a=exact]')) $('[data-a=exact]').onclick = () => run(true);
     $('[data-a=back]').onclick = () => marking(); $('[data-a=again]').onclick = start;
     $('[data-a=keep]').onclick = () => {
@@ -164,7 +161,7 @@ export function openScan(ui, car, doc = false) {
     const poor = a.czytelnosc === 'slaba' || a.pewnosc === 'niska';
     show(esc(a.tytul || 'Odczytany dokument'), '<div class="stack keep scanres">' + view('small doc') + (poor ? '<div class="obs level" style="--c:#ffc177"><b>Zdjęcie jest mało czytelne</b>Porównaj odczyt z dokumentem.' + (a.brakuje.length ? ' Brakuje: ' + esc(a.brakuje.join(', ')) + '.' : '') + '</div>' : '') +
       '<div class="panel docs">' + f('Rodzaj', ui.types[a.rodzaj][0]) + f('Data', a.data && ui.dt(a.data)) + f('Kwota', a.kwota && ui.money(Math.round(a.kwota * 100))) + (a.przebieg ? f('Przebieg', ui.loc(a.przebieg) + ' km') : '') + (a.litry ? f('Ilość', ui.loc(a.litry, 2) + ' l') : '') + (until ? f('Ważne do', a.wazneDo && ui.dt(a.wazneDo)) : '') + (a.opis ? '<p class="caption">' + esc(a.opis) + '</p>' : '') + '</div>' + source(r) +
-      (exact || r.dokladny ? '' : btn('exact', ic('scan', 20) + 'Odczytaj dokładniej', 'ghost')) + '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('keep', 'Sprawdź i dodaj wpis') + '</div></div>', car.name, car);
+      (exact || r.dokladny ? '' : btn('exact', ic('scan', 20) + 'Odczytaj dokładniej', 'ghost')) + '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('keep', 'Sprawdź i dodaj wpis') + '</div></div>', sub, car);
     if ($('[data-a=exact]')) $('[data-a=exact]').onclick = () => run(true); $('[data-a=again]').onclick = start;
     $('[data-a=keep]').onclick = () => ui.save({ t: a.rodzaj, title: a.tytul, note: a.opis, date: a.data, cost: a.kwota ? ui.loc(a.kwota, 2) : '', km: a.przebieg ? ui.loc(a.przebieg) : '', l: a.rodzaj === 'fuel' && a.litry ? String(a.litry).replace('.', ',') : '', until: until ? a.wazneDo : '' });
   }
@@ -182,7 +179,7 @@ export function openScan(ui, car, doc = false) {
     let copied = true; try { await navigator.clipboard.writeText(text); } catch { copied = false; }
     try { if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer:coarse)').matches) { notify(list + (copied ? 'Pytanie jest skopiowane.' : '')); return void await navigator.share({ files: [file], text }); } } catch (e) { if (e.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    show(app ? app[0] : 'Pytanie gotowe', '<div class="stack keep"><ol class="changes"><li>Zdjęcie jest w folderze Pobrane: ' + name + '.</li><li>' + (copied ? 'Pytanie jest skopiowane.' : 'Skopiuj pytanie poniżej.') + '</li><li>Dodaj zdjęcie i wklej pytanie.</li></ol><label class="field">Pytanie<textarea readonly rows="5">' + esc(text) + '</textarea></label>' + (app ? '<a class="btn aslink" href="' + app[2] + '" target="_blank" rel="noopener">Otwórz ' + app[0] + '</a>' : '') + btn('back', 'Wróć', 'ghost') + '</div>', car.name, car);
+    show(app ? app[0] : 'Pytanie gotowe', '<div class="stack keep"><ol class="changes"><li>Zdjęcie jest w folderze Pobrane: ' + name + '.</li><li>' + (copied ? 'Pytanie jest skopiowane.' : 'Skopiuj pytanie poniżej.') + '</li><li>Dodaj zdjęcie i wklej pytanie.</li></ol><label class="field">Pytanie<textarea readonly rows="5">' + esc(text) + '</textarea></label>' + (app ? '<a class="btn aslink" href="' + app[2] + '" target="_blank" rel="noopener">Otwórz ' + app[0] + '</a>' : '') + btn('back', 'Wróć', 'ghost') + '</div>', sub, car);
     $('[data-a=back]').onclick = () => choose();
   }
   start();

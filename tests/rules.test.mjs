@@ -75,4 +75,14 @@ test('terminy: wizyta z godziną i powiadomieniami', async () => {
   for (const o of [{ time: '99:99' }, { place: 'x'.repeat(101) }, { notify: 'tak' }, { obce: 1 }, { dane: 'x' }]) await assertFails(setDoc(doc(marek, CAR, 'terms/T'), t(o)));
   await assertSucceeds(setDoc(doc(marek, CAR, 'terms/T'), t({ dane: { a: 1 } })));
 });
+test('klucz AI: tylko właściciel i osoby z dostępem, liczniki i pamięć tak samo', async () => {
+  const d = (o = {}) => ({ klucz: 'K', osoby: ['marek'], ustawienia: {}, imie: 'Ola', updated: serverTimestamp(), ...o }), w = { t: 1, model: 'm', wynik: '{}' }, id = 'a'.repeat(40);
+  await assertSucceeds(getDoc(doc(ola, 'ai/ola'))); await assertSucceeds(setDoc(doc(ola, 'ai/ola'), d())); await assertFails(setDoc(doc(marek, 'ai/ola'), d())); await assertFails(setDoc(doc(ola, 'ai/ola'), d({ obce: 1 })));
+  await assertSucceeds(getDoc(doc(marek, 'ai/ola'))); await assertFails(getDoc(doc(obcy, 'ai/ola'))); await assertFails(getDoc(doc(nikt, 'ai/ola'))); await assertFails(getDocs(collection(marek, 'ai')));
+  await assertSucceeds(getDocs(query(collection(marek, 'ai'), where('osoby', 'array-contains', 'marek')))); await assertFails(getDocs(query(collection(obcy, 'ai'), where('osoby', 'array-contains', 'marek'))));
+  for (const [db, ok] of [[ola, 1], [marek, 1], [obcy, 0], [nikt, 0]]) for (const f of [() => setDoc(doc(db, 'ai/ola/dni/2026-12-28'), { z: {} }), () => getDoc(doc(db, 'ai/ola/dni/2026-12-28')), () => setDoc(doc(db, 'ai/ola/wyniki', id), w), () => getDoc(doc(db, 'ai/ola/wyniki', id))]) await (ok ? assertSucceeds : assertFails)(f());
+  await assertFails(deleteDoc(doc(marek, 'ai/ola/wyniki', id))); await assertFails(setDoc(doc(marek, 'ai/ola/wyniki', id), { ...w, wynik: 'x'.repeat(12001) }));
+  await assertSucceeds(setDoc(doc(ola, 'ai/ola'), d({ osoby: [] }))); await assertFails(getDoc(doc(marek, 'ai/ola'))); await assertFails(getDoc(doc(marek, 'ai/ola/wyniki', id))); await assertFails(setDoc(doc(marek, 'ai/ola/dni/2026-12-28'), { z: {} }));
+});
+test('kolejność aut: każdy zapisuje swoją', async () => { await assertSucceeds(updateDoc(doc(marek, CAR), { 'dane.k_marek': 1 })); await assertFails(updateDoc(doc(obcy, CAR), { 'dane.k_obcy': 1 })); });
 test('reszta bazy jest zamknięta', async () => { await assertFails(setDoc(doc(ola, 'inne/x'), { a: 1 })); await assertFails(getDoc(doc(ola, 'inne/x'))); });

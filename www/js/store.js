@@ -41,8 +41,6 @@ const photoRef = (id) => fb.doc(db, 'cars', id, 'media', 'photo');
 const live = new Map(); // id auta -> { data, entries, terms, photo, stop }
 let stopCars = null, loaded = false, handlers = {}, timer = 0;
 
-/** Dowód zalogowania dla serwera AI (ważny godzinę, odnawia się sam). */
-export const token = () => auth.currentUser.getIdToken();
 export const me = () => auth.currentUser && { uid: auth.currentUser.uid, name: auth.currentUser.displayName || 'Ja', email: auth.currentUser.email };
 
 export function start(h) {
@@ -130,7 +128,7 @@ function push() {
     const uid = auth.currentUser?.uid;
     if (!uid) return;
     const all = [...live].filter(([, c]) => c.data).map(([id, { data: d, entries, terms, photo }]) => ({
-      id, name: d.name, year: d.year, engine: d.engine || '', plate: d.plate || '', km: d.km || 0, y: d.y ?? 50,
+      id, pos: d.dane?.['k_' + uid] ?? null, name: d.name, year: d.year, engine: d.engine || '', plate: d.plate || '', km: d.km || 0, y: d.y ?? 50,
       pic: d.pic === 'own' ? (photo ?? '') : d.pic ?? 0, own: d.pic === 'own', oil: d.oil || null, gone: d.gone || null,
       created: d.created?.toMillis?.() ?? Date.now(), entries: entries || [], rem: terms || [], ready: !!entries && !!terms,
       people: d.memberIds.map((u) => ({ uid: u, name: d.members?.[u] || 'Osoba', owner: u === d.owner, me: u === uid }))
@@ -180,6 +178,8 @@ export function saveCar(id, fields, photo) {
   return id;
 }
 export const setGone = (id, date) => track(fb.updateDoc(carRef(id), { gone: date, updated: fb.serverTimestamp() }));
+/** Kolejność aut tej osoby. Zapis przy aucie, więc jest taka sama na wszystkich jej urządzeniach i nie zmienia kolejności u innych. */
+export const setOrder = (ids) => { const batch = fb.writeBatch(db); ids.forEach((id, i) => batch.update(carRef(id), { ['dane.k_' + auth.currentUser.uid]: i })); return batch.commit(); };
 export const leave = (id, uid = auth.currentUser.uid) => track(fb.updateDoc(carRef(id), { memberIds: fb.arrayRemove(uid), ['members.' + uid]: fb.deleteField(), ...(uid === auth.currentUser.uid ? {} : { kicked: fb.serverTimestamp() }), updated: fb.serverTimestamp() }));
 
 /** Usuwa auto na zawsze razem ze wszystkimi wpisami. Wymaga internetu. */
@@ -251,10 +251,31 @@ export async function deleteAccount(password) {
     if (c.data.owner === user.uid) await purge(id);
     else await online(fb.updateDoc(carRef(id), { memberIds: fb.arrayRemove(user.uid), ['members.' + user.uid]: fb.deleteField() }));
   }
+  await Promise.race([aiDelete().catch(() => {}), sleep(5000)]);
   stopAll();
   await online(fb.deleteUser(user));
   try { await fb.terminate(db); await fb.clearIndexedDbPersistence(db); } catch { /* inna karta nadal otwarta */ }
 }
+
+// ---------- sztuczna inteligencja: klucz, dostęp i wspólne liczniki ----------
+const aiRef = (owner, ...path) => fb.doc(db, 'ai', owner, ...path), quiet = (p) => p.catch(() => {});
+/** Własny klucz albo klucz osoby, która dała dostęp. Zawsze prosto z serwera, żeby odebrany dostęp przestał działać od razu. */
+export async function aiLoad() {
+  const uid = auth.currentUser.uid;
+  try {
+    const own = await fb.getDocFromServer(aiRef(uid)); if (own.exists()) return { own: true, owner: uid, data: own.data() };
+    const s = await fb.getDocsFromServer(fb.query(fb.collection(db, 'ai'), fb.where('osoby', 'array-contains', uid), fb.limit(1))); return s.empty ? {} : { own: false, owner: s.docs[0].id, data: s.docs[0].data() };
+  } catch (e) { return e.code === 'permission-denied' ? { denied: true } : { slow: true }; }
+}
+export const aiSave = (d) => fb.setDoc(aiRef(auth.currentUser.uid), { ...d, imie: me().name, updated: fb.serverTimestamp() });
+export async function aiClear(names = ['wyniki']) { const uid = auth.currentUser.uid; for (const n of names) for (let s; (s = await fb.getDocsFromServer(fb.query(fb.collection(db, 'ai', uid, n), fb.limit(200)))).size;) { const b = fb.writeBatch(db); s.docs.forEach((d) => b.delete(d.ref)); await b.commit(); } }
+export async function aiDelete() { await aiClear(['wyniki', 'dni']); await fb.deleteDoc(aiRef(auth.currentUser.uid)); }
+export const aiDay = async (owner, day) => (await fb.getDocFromServer(aiRef(owner, 'dni', day))).data() || {};
+export const aiCount = (owner, day, model, minute) => quiet(fb.setDoc(aiRef(owner, 'dni', day), { z: { [model]: { [minute]: fb.increment(1) } } }, { merge: true }));
+export const aiError = (owner, day, x) => quiet(fb.setDoc(aiRef(owner, 'dni', day), { e: { [x.t + '-' + x.m.replace(/\W/g, '')]: x } }, { merge: true }));
+export const aiSpent = (owner, day, model) => quiet(fb.setDoc(aiRef(owner, 'dni', day), { p: { [model]: true } }, { merge: true }));
+export const aiResult = async (owner, id) => { const d = (await fb.getDocFromServer(aiRef(owner, 'wyniki', id))).data(); return d && { t: d.t, model: d.model, wynik: JSON.parse(d.wynik) }; };
+export const aiKeep = (owner, r) => quiet(fb.setDoc(aiRef(owner, 'wyniki', r.id), { t: r.t, model: r.model, wynik: JSON.stringify(r.wynik) }));
 
 /** Wczytuje auta z kopii jako nowe auta. Niczego nie nadpisuje. */
 export function importCars(list) {

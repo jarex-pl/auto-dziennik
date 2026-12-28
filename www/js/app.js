@@ -1,5 +1,5 @@
 import * as store from './store.js';
-import { APP_URL, APK_URL, APK_VERSION,AI_URL} from './config.js';
+import { APP_URL, APK_URL, APK_VERSION } from './config.js';
 import { VERSION, CHANGELOG } from './version.js';
 import * as backup from './backup.js';
 import { updates } from './updates.js';
@@ -171,7 +171,7 @@ const c=car(), yr=String(year),total=sum(selected(yr));
 return '<section class="hero"><div class="view">'+photo(c)+'</div>'+btn('choose','<h1>'+esc(c.name)+'</h1>'+ic('down',25),'switch')+'<div class="model"><span>'+esc(c.engine)+(c.engine?sep:'')+c.year+'</span>'+(c.plate?btn('editcar:'+c.id,plate(c),'platebtn','Numer rejestracyjny '+c.plate+', edytuj'):btn('editcar:'+c.id,ic('plus',15)+'Dodaj nr rejestracyjny','addplate'))+'</div><div class="metrics">'+
 btn('mileage','<span>'+ic('speed',19)+'Przebieg</span><b>'+loc(mileage())+' <em>km</em></b>','metric')+
 btn('annual','<span>'+ic('wallet',18)+'Koszty w '+yr+'</span><b>'+loc(total/100,total%100?2:0)+' <em>zł</em></b>','metric')+'</div>'+addButton()+
-'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+btn('scan:'+c.id,badge('scan','#69f1cf')+'<span class="grow"><b>Co to za kontrolka lub część?</b><small>Zrób zdjęcie, zaznacz i sprawdź</small></span>'+ic('right',18),'panel item scanbtn')+
+'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+btn('scan:'+c.id,badge('scan','#69f1cf')+'<span class="grow"><b>Zrób zdjęcie komunikatu</b></span>'+ic('right',18),'panel item scanbtn')+
 section('Ostatnie wpisy','Cała historia','page:book',sorted(c.entries).slice(0,4).map(record).join('')||empty('Brak wpisów','entry','Dodaj pierwszy wpis'))+
 section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(e=>reminder(e)).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next')+'</div>';
 }
@@ -210,7 +210,7 @@ return (hot.length?hot.slice(0,2):l.slice(0,1)).map(e=>btn('remind:'+e.id+':'+c.
 function garagePage(){
 const list=cars.map((c,i)=>({c,i,p:Math.min(...c.rem.filter(e=>urgent(e,c)).map(e=>pressure(e,c)),1e9)})).sort((a,b)=>a.p-b.p||a.i-b.i),hot=list.filter(x=>x.p<1e9).length;
 return heading('Garaż',addButton('editcar','Dodaj auto'))+(hot?'<p class="notice">'+ic('bell',18)+(cars.length===1?'Zbliża się termin':hot===1?'Jedno auto ma zbliżający się termin':plural(hot,'auto ma','auta mają','aut ma')+' zbliżające się terminy')+'</p>':'')+'<div class="cards">'+list.map(({c,p})=>{
-const late=p<0;return '<article class="carcard'+(p<1e9?late?' late':' hot':'')+'">'+btn('pick:'+c.id,'<div class="cc-pic">'+photo(c)+'</div><div class="cc-info"><b>'+esc(c.name)+'</b><small>'+(c.plate?plate(c):'')+'<span class="km">'+loc(kmOf(c))+' km</span>'+(c.people.length>1?'<span class="shared">'+ic('users',14)+esc(others(c).join(', '))+'</span>':'')+'</small></div>','cc-main',c.name+(p<1e9?', zbliża się termin':'')+', otwórz')+btn('carmenu:'+c.id,ic('dots',20),'circle cc-more','Opcje: '+c.name)+carStatus(c)+'</article>'}).join('')+'</div><div class="stack below">'+btn('join',ic('users',19)+'Mam kod wspólnego auta','ghost')+'<div class="foot">'+(allCars.length>1?btn('carspick',ic('car',18)+(cars.length<allCars.length?'Ukryte auta ('+(allCars.length-cars.length)+')':'Wybór aut'),'mutebtn'):'')+(trash.length?btn('trash',ic('trash',18)+'Kosz ('+trash.length+')','mutebtn'):'')+btn('account',ic('user',18)+'Konto i ustawienia','mutebtn')+'</div></div>'
+const late=p<0;return '<article class="carcard'+(p<1e9?late?' late':' hot':'')+'">'+btn('pick:'+c.id,'<div class="cc-pic">'+photo(c)+'</div><div class="cc-info"><div class="cc-top"><b>'+esc(c.name)+'</b><span>'+c.year+'</span></div><small>'+(c.plate?plate(c):'')+'<span class="km">'+loc(kmOf(c))+' km</span>'+(c.people.length>1?'<span class="shared">'+ic('users',14)+esc(others(c).join(', '))+'</span>':'')+'</small></div>','cc-main',c.name+(p<1e9?', zbliża się termin':'')+', otwórz')+btn('carmenu:'+c.id,ic('dots',20),'circle cc-more','Opcje: '+c.name)+carStatus(c)+'</article>'}).join('')+'</div><div class="stack below">'+btn('join',ic('users',19)+'Mam kod wspólnego auta','ghost')+'<div class="foot">'+(allCars.length>1?btn('orderask',ic('list',18)+'Kolejność','mutebtn'):'')+(allCars.length>1?btn('carspick',ic('car',18)+(cars.length<allCars.length?'Ukryte auta ('+(allCars.length-cars.length)+')':'Wybór aut'),'mutebtn'):'')+(trash.length?btn('trash',ic('trash',18)+'Kosz ('+trash.length+')','mutebtn'):'')+btn('account',ic('user',18)+'Konto i ustawienia','mutebtn')+'</div></div>'
 }
 function carMenu(id){
 const c=byId(id);if(!c)return;
@@ -316,7 +316,7 @@ const d=new Date(date+'T12:00:00');d.setFullYear(d.getFullYear()+1);if(t==='shie
 }
 function entryForm(id,pre=null){
 id||=null;const old=car().entries.find(e=>e.id===id), t=old?.t||pre?.t||'wrench';
-form(old?'Edytuj wpis':'Dodaj wpis',(AI_URL&&!old&&!pre?btn('scandoc',ic('scan',20)+'Wypełnij ze zdjęcia dokumentu','ghost'):'')+picks(t)+field('Nazwa wpisu','title',old?.title||pre?.title||types[t][2])+
+form(old?'Edytuj wpis':'Dodaj wpis',(!old&&!pre?btn('scandoc',ic('scan',20)+'Wypełnij ze zdjęcia dokumentu','ghost'):'')+picks(t)+field('Nazwa wpisu','title',old?.title||pre?.title||types[t][2])+
 two(field('<span id="dateLabel">'+(dateLabel[t]||'Data')+'</span>','date',old?.date||(pre?.date<=today?pre.date:'')||today,'type="date" min="1900-01-01" max="2200-01-01" required'),field('Przebieg (km)','km',old?.km?loc(old.km):pre?.km||'','inputmode="numeric" data-num="int" maxlength="9" placeholder="Opcjonalnie"'))+'<p class="caption tight" id="kmInfo">Teraz auto ma '+loc(mileage())+' km. Wyższa liczba we wpisie zaktualizuje licznik.</p><div class="obs" id="planBox" hidden><b>To plan na przyszłość</b>Zapiszemy go w Terminach i przypomnimy. Po wizycie jednym dotknięciem zrobisz z niego wpis.'+field('Godzina','planTime','10:00','type="time"')+'</div>'+
 '<div class="two">'+field('Koszt (zł)','cost',old?loc(old.cost/100,2):pre?.cost??'',decimal+' placeholder="0,00" required')+'<div id="litres" '+(t==='fuel'?'':'hidden')+'>'+field('Ilość (l)','l',old?.l?String(old.l).replace('.',','):pre?.l||'',decimal+' placeholder="Opcjonalnie"')+'</div><div id="untilBox" '+(untilTypes.includes(t)?'':'hidden')+'>'+field('Ważne do','until',old?.until||pre?.until||'','type="date" min="1900-01-01" max="2200-01-01"')+'</div></div>'+
 '<div class="oilbox" id="oilBox" hidden><label class="check"><input type="checkbox" name="oilOn" '+(!old||old.next?'checked':'')+'>Przypomnij o kolejnej wymianie</label><div id="oilFields">'+two(field('Za ile miesięcy','oilM',old?.next?(old.next.m||''):car().oil?.m??12,'inputmode="numeric" data-num="int" maxlength="3"'),field('Za ile km','oilKm',old?.next?(old.next.km?loc(old.next.km):''):loc(car().oil?.km??10000),'inputmode="numeric" data-num="int" maxlength="7"'))+'<p class="caption" id="oilInfo"></p></div></div>'+
@@ -482,8 +482,8 @@ const own=typeof draftPic==='string';$('.sample').innerHTML=photo({pic:own&&draf
 }
 /** Rozpoznawanie ze zdjęcia: osobny plik, wczytywany dopiero przy pierwszym użyciu. */
 const scanModule=()=>import('./scan.js');
-localSet('ai',null); // dawny klucz Google zapisany w telefonie: teraz zna go tylko serwer
-const scanTools=c=>({show,btn,row,ic,esc,notify,dlg,$,droid,droidVersion,toDroid,km:c?kmOf(c):0,types,dt,loc,money,save:pre=>{if(!byId(c.id))return error('To auto nie jest już dostępne.');select(c.id);entryForm(null,pre)}});
+const clearAi=()=>['kolejnosc','kolejnosc-nowa','ai','ai-ustawienia','ai-dzien','ai-przerwy','ai-bledy','ai-wyniki'].forEach(k=>localSet(k,null)); // po wylogowaniu klucz i odpowiedzi znikają z telefonu
+const scanTools=c=>({show,btn,row,ic,esc,notify,dlg,$,droid,droidVersion,toDroid,km:c?kmOf(c):0,types,dt,loc,money,people:()=>[...new Map(allCars.flatMap(c=>c.people).filter(p=>!p.me).map(p=>[p.uid,p])).values()],save:pre=>{if(!byId(c.id))return error('To auto nie jest już dostępne.');select(c.id);entryForm(null,pre)}});
 function scan(id,doc){const c=byId(id)||car();scanModule().then(m=>m.openScan(scanTools(c),c,!!doc)).catch(()=>notify('Nie udało się otworzyć. Spróbuj ponownie.'))}
 let pdfLibs;
 const loadingScripts={},script=src=>loadingScripts[src]??=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.append(e)});
@@ -587,14 +587,14 @@ else if(r.go==='rem'&&!r.car){navigate('rem');remAll=true;render()}
 else navigate(['book','cost','rem'].includes(r.go)?r.go:r.car?'home':'start')
 }
 function protection(){
-show('Ochrona danych','<div class="stack">'+[['lock','Logowanie','E-mail i hasło. Hasła nie widzi nikt, nawet właściciel bazy.'],['users','Dostęp do auta','Auto widzą tylko właściciel i osoby, które zaprosił. Pilnuje tego serwer, nie tylko aplikacja.'],['shield','Połączenie i zapis','Dane są szyfrowane w drodze i na serwerach Google. Kopia w telefonie pozwala działać bez internetu, więc ustaw blokadę ekranu.'],['photo','Zdjęcia','Przed zapisem są pomniejszane i tracą informację o miejscu wykonania.'],['scan','Rozpoznawanie ze zdjęcia','Zdjęcie trafia do Google tylko po naciśnięciu przycisku i nie jest zapisywane. Odpowiedź pamięta serwer, żeby nie pytać drugi raz o to samo.'],['backup','Kopia zapasowa','Plik szyfrowany Twoim hasłem. Bez hasła nie da się go otworzyć.']].map(([icon,title,sub])=>'<div class="flex">'+badge(icon,'#69f1cf')+'<div><b>'+title+'</b><small>'+sub+'</small></div></div>').join('')+btn('account','Rozumiem')+'</div>')
+show('Ochrona danych','<div class="stack">'+[['lock','Logowanie','E-mail i hasło. Hasła nie widzi nikt, nawet właściciel bazy.'],['users','Dostęp do auta','Auto widzą tylko właściciel i osoby, które zaprosił. Pilnuje tego serwer, nie tylko aplikacja.'],['shield','Połączenie i zapis','Dane są szyfrowane w drodze i na serwerach Google. Kopia w telefonie pozwala działać bez internetu, więc ustaw blokadę ekranu.'],['photo','Zdjęcia','Przed zapisem są pomniejszane i tracą informację o miejscu wykonania.'],['scan','Rozpoznawanie ze zdjęcia','Zdjęcie trafia do Google tylko po naciśnięciu przycisku i nie jest zapisywane. Zapamiętana jest tylko odpowiedź, żeby nie pytać drugi raz o to samo. Klucz Google widzisz Ty i osoby, którym dasz dostęp.'],['backup','Kopia zapasowa','Plik szyfrowany Twoim hasłem. Bez hasła nie da się go otworzyć.']].map(([icon,title,sub])=>'<div class="flex">'+badge(icon,'#69f1cf')+'<div><b>'+title+'</b><small>'+sub+'</small></div></div>').join('')+btn('account','Rozumiem')+'</div>')
 }
 const row=(a,icon,title,sub='',color='#69f1cf')=>btn(a,badge(icon,color)+'<span class="grow"><b>'+title+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span>','item');
 function accountSheet(){
 const u=store.me();if(!u)return;
 show('Konto i ustawienia','<div class="stack">'+btn('rename','<span class="avatar">'+esc(u.name[0].toUpperCase())+'</span><span class="grow"><b>'+esc(u.name)+'</b><small>'+esc(u.email)+'</small></span>'+ic('edit',18),'person w100')+(navigator.onLine?'':'<div class="obs"><b>Brak internetu</b>Możesz normalnie dodawać wpisy. Wyślą się same po powrocie połączenia.</div>')+
 (oldShell()?shellNotice():'')+(updates.ready?'<div class="obs"><b>Nowa wersja jest gotowa</b>Aktualizacja nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz'):'')+'<div class="panel">'+
-(droidVersion>1?row('notify','bell','Powiadomienia','Wizyty i zbliżające się terminy')+row('widgets','home','Widgety na ekranie','Jak je dodać'):'')+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+(AI_URL?row('aikey','scan','Sztuczna inteligencja (AI)','Rozpoznawanie zdjęć i dokumentów'):'')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Wersja '+VERSION+(droid?' · instalka nr '+(droidVersion||1):''))+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
+(droidVersion>1?row('notify','bell','Powiadomienia','Wizyty i zbliżające się terminy')+row('widgets','home','Widgety na ekranie','Jak je dodać'):'')+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('aikey','scan','Sztuczna inteligencja (AI)','Modele, limity i kto ma dostęp')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Wersja '+VERSION+(droid?' · instalka nr '+(droidVersion||1):''))+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
 row('logoutask','exit','Wyloguj','','#ffc177')+row('delaccount','trash','Usuń konto','','#ff8b89')+'</div></div>')
 }
 const oldShell=()=>!!droid&&APK_VERSION>droidVersion;
@@ -615,7 +615,17 @@ function carsSheet(after=false){
 const h=hidden();show(after?'Które auta wczytać?':'Auta na tym telefonie','<div class="stack"><p class="caption">Zaznacz auta, które chcesz mieć na tym telefonie. Pozostałe zostaną bezpiecznie na serwerze i możesz je dodać później w Garażu.</p><div>'+allCars.map(c=>'<label class="carpick"><input type="checkbox" data-car="'+c.id+'" '+(h.has(c.id)?'':'checked')+'><span class="thumb">'+photo(c)+'</span><span class="grow"><b>'+esc(c.name)+'</b><small>'+c.year+sep+loc(kmOf(c))+' km</small>'+(c.plate?plate(c):'')+'</span></label>').join('')+'</div><div class="error" id="error" role="alert"></div><div class="savebar">'+btn('carsok',after?'Wczytaj zaznaczone':'Zapisz')+'</div></div>')
 }
 const hidden=()=>{try{return new Set(JSON.parse(localGet('ukryte')||'[]'))}catch{return new Set()}};
-function applyCars(){const h=hidden(),v=allCars.filter(c=>!h.has(c.id)),cur=car()?.id;cars=v.length?v:allCars;const i=cars.findIndex(c=>c.id===(wanted||cur));idx=i>=0?i:Math.max(0,Math.min(idx,cars.length-1))}
+/** Kolejność ustawiona przez użytkownika: z bazy, a gdy jej tam nie ma, z tego telefonu. Nowe auta trafiają na koniec. */
+function ordered(l){let mine=[];try{mine=JSON.parse(localGet('kolejnosc')||'[]')}catch{}const cloud=!localGet('kolejnosc-nowa')&&l.some(c=>c.pos!=null),at=c=>cloud?c.pos??1e3:(mine.indexOf(c.id)+1||1e3);return l.map((c,i)=>[c,at(c),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0])}
+/** Zapis w bazie po chwili od ostatniej zmiany. Dopóki baza go nie potwierdzi, obowiązuje kolejność z telefonu. */
+let orderTimer;
+function keepOrder(ms=900){clearTimeout(orderTimer);orderTimer=setTimeout(()=>{const l=localGet('kolejnosc');store.setOrder(JSON.parse(l||'[]').filter(id=>allCars.some(c=>c.id===id))).then(()=>{if(localGet('kolejnosc')===l)localSet('kolejnosc-nowa',null)}).catch(()=>{})},ms)}
+function orderSheet(ids=allCars.map(c=>c.id)){
+const l=ids.map(id=>allCars.find(c=>c.id===id)).filter(Boolean);
+show('Kolejność aut','<div class="stack keep"><p class="caption">Ustaw strzałkami, które auta mają być pierwsze. Auto ze zbliżającym się terminem samo przeskakuje na początek, a po załatwieniu sprawy wraca na swoje miejsce.</p><div>'+l.map((c,i)=>'<div class="carpick"><span class="nr">'+(i+1)+'</span><span class="thumb">'+photo(c)+'</span><span class="grow"><b>'+esc(c.name)+'</b>'+(c.plate?plate(c):'')+'</span>'+btn('order:'+i+':-1',ic('down',20),'circle flip','Wyżej: '+c.name)+btn('order:'+i+':1',ic('down',20),'circle','Niżej: '+c.name)+'</div>').join('')+'</div><div class="savebar">'+btn('orderok','Gotowe')+'</div></div>');
+$$('#dialog [data-a^="order:0:-1"],#dialog [data-a="order:'+(l.length-1)+':1"]').forEach(b=>b.disabled=true)
+}
+function applyCars(){allCars=ordered(allCars);const h=hidden(),v=allCars.filter(c=>!h.has(c.id)),cur=car()?.id;cars=v.length?v:allCars;const i=cars.findIndex(c=>c.id===(wanted||cur));idx=i>=0?i:Math.max(0,Math.min(idx,cars.length-1))}
 function changelogSheet(){
 show('Historia aktualizacji','<div class="stack">'+CHANGELOG.map(v=>'<div><h3>Wersja '+v.version+'</h3><small>'+dt(v.date,true)+'</small><ul class="changes">'+v.changes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('')+btn('account','Gotowe','ghost')+'</div>')
 }
@@ -709,7 +719,7 @@ show('Wylogować?','<div class="stack"><p class="note">'+(ok?'Dane są bezpieczn
 }
 function deleteAccountForm(){
 const own=[...cars,...trash].filter(mine);
-form('Usunąć konto?','<p class="note">Konto i Twoje auta z całą historią ('+plural(own.length,'auto','auta','aut')+') znikną na zawsze, także u osób, którym je udostępniasz. Tego nie da się cofnąć. Auta udostępnione Ci przez innych zostaną u nich.</p>'+secret('Wpisz hasło, żeby potwierdzić','password','current-password'),async(d,b)=>{b.textContent='Usuwam…';leaving=true;try{await store.deleteAccount(d.password)}catch(x){leaving=false;render(false);throw x}localSet('auto',null);location.reload()},'Usuń konto na zawsze','','');
+form('Usunąć konto?','<p class="note">Konto i Twoje auta z całą historią ('+plural(own.length,'auto','auta','aut')+') znikną na zawsze, także u osób, którym je udostępniasz. Tego nie da się cofnąć. Auta udostępnione Ci przez innych zostaną u nich.</p>'+secret('Wpisz hasło, żeby potwierdzić','password','current-password'),async(d,b)=>{b.textContent='Usuwam…';leaving=true;try{await store.deleteAccount(d.password)}catch(x){leaving=false;render(false);throw x}localSet('auto',null);clearAi();location.reload()},'Usuń konto na zawsze','','');
 $('dialog form [type=submit]').classList.add('danger')
 }
 function remove(kind,id){
@@ -747,6 +757,9 @@ case 'delaccount':deleteAccountForm();break;
 case 'forgot':forgotForm($('dialog [name=email]')?.value);break;
 case 'choose':carList('Wybierz auto','pick');break;
 case 'carmenu':carMenu(x);break;
+case 'orderask':orderSheet();break;
+case 'orderok':dlg.close();render(false);nativeSync();break;
+case 'order':{const l=allCars.map(c=>c.id),i=+x,j=i+ +y,top=dlg.scrollTop;if(j<0||j>=l.length)break;[l[i],l[j]]=[l[j],l[i]];localSet('kolejnosc',JSON.stringify(l));localSet('kolejnosc-nowa','1');applyCars();keepOrder();orderSheet(l);dlg.scrollTop=top;break}
 case 'pick':select(x);dlg.close();navigate(page==='car'?'home':page==='rem'?'rem':page);break;
 case 'photo':editCar(x||car().id,true);break;
 case 'editcar':editCar(x);break;
@@ -794,7 +807,7 @@ case 'invite':inviteSheet(x,y);break;
 case 'kick':{const c=byId(x),p=c?.people.find(k=>k.uid===y);if(!p)break;show('Odebrać dostęp?','<div class="stack"><p class="note">'+esc(p.name)+' nie zobaczy już tego auta. Wpisy tej osoby zostaną. Niewykorzystane kody zaproszeń do tego auta stracą ważność.</p><div class="two">'+btn('share:'+x,'Anuluj','ghost')+btn('kickok:'+x+':'+y,'Odbierz','btn danger')+'</div></div>',c.name);break}
 case 'kickok':store.leave(x,y);dlg.close();notify('Odebrano dostęp');break;
 case 'join':joinForm(pendingCode);break;
-case 'logout':leaving=true;dlg.close();render();store.logout().finally(()=>{localSet('auto',null);location.reload()});break;
+case 'logout':leaving=true;dlg.close();render();store.logout().finally(()=>{localSet('auto',null);clearAi();location.reload()});break;
 case 'login':loginForm();break;
 case 'newbase':registerForm();break;
 case 'rcat':{const on=el.classList.toggle('sel');el.setAttribute('aria-pressed',on);$('dialog form').oninput();break}
@@ -824,7 +837,7 @@ else if(pendingCode)joinForm(pendingCode)
 data(d){
 ready=d.loaded&&d.cars.every(c=>c.ready)||ready&&d.loaded;if(!ready&&d.loaded)setTimeout(()=>{if(!ready&&signed){ready=true;refresh();nativeSync();openRoute()}},4000);
 allCars=d.cars;trash=d.trash;applyCars();
-if(ready&&!started&&cars.length){started=true;if(!route&&!wantedNew)page=startPage();if(askCars&&allCars.length>1&&!pendingCode)carsSheet(true);askCars=false}else if(ready)askCars=false;
+if(ready&&!started&&cars.length){started=true;if(localGet('kolejnosc-nowa'))keepOrder(3000);if(!route&&!wantedNew)page=startPage();if(askCars&&allCars.length>1&&!pendingCode)carsSheet(true);askCars=false}else if(ready)askCars=false;
 refresh();nativeSync();openRoute();
 for(const c of trash)if(c.gone<today&&navigator.onLine&&!purging.has(c.id)){purging.add(c.id);store.purge(c.id).catch(()=>{})}
 },

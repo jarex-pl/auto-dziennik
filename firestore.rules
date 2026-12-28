@@ -108,6 +108,29 @@ service cloud.firestore {
       }
     }
 
+    // Klucz AI: widzi go tylko właściciel i osoby, którym właśnie dał dostęp. Zmienia go tylko właściciel.
+    match /ai/{wlasciciel} {
+      function maDostep() { return signedIn() && (uid() == wlasciciel || uid() in get(/databases/$(database)/documents/ai/$(wlasciciel)).data.osoby); }
+      allow read: if signedIn() && (uid() == wlasciciel || uid() in resource.data.osoby);
+      allow create, update: if signedIn() && uid() == wlasciciel
+        && request.resource.data.keys().hasOnly(['klucz', 'osoby', 'ustawienia', 'imie', 'updated'])
+        && text(request.resource.data.klucz, 300) && text(request.resource.data.imie, 60)
+        && request.resource.data.osoby is list && request.resource.data.osoby.size() <= 20 && request.resource.data.ustawienia is map;
+      allow delete: if signedIn() && uid() == wlasciciel;
+      // Wspólne liczniki zapytań na każdy dzień i zapamiętane odpowiedzi.
+      match /dni/{dzien} {
+        allow read: if maDostep();
+        allow create, update: if maDostep() && dzien.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && request.resource.data.keys().hasOnly(['z', 'e', 'p']);
+        allow delete: if signedIn() && uid() == wlasciciel;
+      }
+      match /wyniki/{id} {
+        allow read: if maDostep();
+        allow create, update: if maDostep() && id.size() == 40 && request.resource.data.keys().hasOnly(['t', 'model', 'wynik'])
+          && request.resource.data.t is int && text(request.resource.data.model, 60) && text(request.resource.data.wynik, 12000);
+        allow delete: if signedIn() && uid() == wlasciciel;
+      }
+    }
+
     // Jednorazowe zaproszenia: odczyta je tylko ktoś, kto zna cały kod.
     match /invites/{code} {
       allow get: if signedIn();
