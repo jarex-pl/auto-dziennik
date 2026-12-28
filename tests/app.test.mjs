@@ -206,7 +206,7 @@ await step('aplikacja na Androida: dane widgetów, powiadomienia, otwieranie', a
   await d.tap('account'); await d.see('Widgety na ekranie', '#dialog'); await d.tap('notify'); await d.see('Powiadomienia są włączone', '#dialog'); await d.tap('close');
 });
 await step('co to jest: zdjęcie, zaznaczenie, klucz, odpowiedź, pamięć i zapis', async () => {
-  const s = await phone('Skan'); await ai.connect(s.ctx); ai.reply = () => CZESC;
+  const s = await phone('Skan'); await ai.connect(s.ctx); ai.asked.length = 0; ai.reply = () => CZESC;
   await signUp(s, 'Skan', `skan${stamp}@example.com`); await s.see('Twój garaż jest pusty');
   await s.tap('editcar'); await s.set('name', 'Auto Skan'); await s.set('year', '2010'); await s.set('engine', '3.0 TDI'); await s.set('km', '1000'); await s.set('plate', 'QS 22222'); await s.ok(); await s.see('Auto Skan', '.hero');
   await s.tapLike('scan:'); await s.see('Zrób zdjęcie', '#dialog'); assert.equal(await s.p.getAttribute('#shot', 'capture'), 'environment');
