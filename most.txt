@@ -1,0 +1,57 @@
+{
+ "przegladarka": "me/124.0.6367.219 Mobile Safari/537.36 AutoDziennikAndroid/5",
+ "wersja": "{\"version\":\"1.6.0\",\"date\":\"2026-12-28\",\"apk\":4}\n",
+ "zapis": "{\"id\":\"a\",\"ok\":true}",
+ "plik": "total 280\n-rwxrwx--- 1 u0_a185 media_rw 280000 2026-12-28 07:50 Raport-test.pdf",
+ "schowek": "{\"id\":\"b\",\"ok\":true}",
+ "nieznane": "{\"id\":\"c\",\"ok\":false}",
+ "wsteczZOknem": "true,true,false",
+ "oknoWyboru": "topResumedActivity=ActivityRecord{49fcbce u0 com.google.android.providers.media.module/com.android.providers.media.photopicker.PhotoPickerGetContentActivity t10}",
+ "aparat": "topResumedActivity=ActivityRecord{ea3316f u0 com.android.camera2/com.android.camera.CaptureActivity t10}",
+ "migawka": true,
+ "zatwierdz": true,
+ "zdjecie": "zdjecie-1798444244047.jpg image/jpeg 75051",
+ "zdjecieDekodowane": "1392x1856",
+ "wyslij": "{\"id\":\"d\",\"ok\":true}",
+ "oknoWysylania": "topResumedActivity=ActivityRecord{eff5c9d u0 com.android.intentresolver/.ChooserActivityLauncher t10}",
+ "dane": "{\"id\":\"e\",\"ok\":true}",
+ "alarm": [
+  "    RTC_WAKEUP #3: Alarm{d9b5918 type 0 origWhen 1798444321365 whenElapsed 392971 pl.jarex.autodziennik}",
+  "      tag=*walarm*:pl.jarex.autodziennik.ALARM",
+  "      operation=PendingIntent{da6f71: PendingIntentRecord{d5c1156 pl.jarex.autodziennik broadcastIntent}}"
+ ],
+ "odswiezanie": [
+  "  JOB #u0a210/1: 511b239 pl.jarex.autodziennik/.Odswiez",
+  "    u0a210 tag=*job*/pl.jarex.autodziennik/.Odswiez"
+ ],
+ "zgoda": "{\"id\":\"f\",\"ok\":true}",
+ "zakladka": "ok",
+ "nastepne": "ok",
+ "powiadomienie": [
+  "                android.title=String (Jutro: Wizyta u mechanika)",
+  "                android.text=String (Audi A6 Allroad"
+ ],
+ "wierszListy": "ok",
+ "poDotknieciu": "topResumedActivity=ActivityRecord{7b4defb u0 pl.jarex.autodziennik/.MainActivity t10}",
+ "dodajWidget": "{\"id\":\"g\",\"ok\":true}",
+ "uprawnienia": "POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED INTERNET USE_EXACT_ALARM ACCESS_NETWORK_STATE",
+ "wskazana": "{\"id\":\"h\",\"ok\":true}",
+ "wskazanaOkno": "topResumedActivity=ActivityRecord{c1e4e8e u0 com.google.android.googlequicksearchbox/com.google.android.apps.search.lens.LensActivity t12}",
+ "brak": "{\"id\":\"i\",\"ok\":true}",
+ "brakOkno": "topResumedActivity=ActivityRecord{1e3adc2 u0 com.android.intentresolver/.ChooserActivityLauncher t10}",
+ "praca": "Running job [FORCED]",
+ "wTle": [
+  "  JOB #u0a210/1: 36cc9e1 pl.jarex.autodziennik/.Odswiez",
+  "    u0a210 tag=*job*/pl.jarex.autodziennik/.Odswiez",
+  "      Service: pl.jarex.autodziennik/.Odswiez",
+  "    JobStatus{36cc9e1 #u0a210/1 pl.jarex.autodziennik/.Odswiez u=0 s=10210 TIME=+11h58m29s846ms:+17h58m29s846ms NET BATNOTLOW PERIODIC PERSISTED satisfied:0x13600002 unsatisfied:0x80000000}: 65147407",
+  "    ##u0a210/1 from u0a210 active: pl.jarex.autodziennik [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE"
+ ],
+ "poPracy": [
+  "        -2m06s231ms START-P: #u0a210/1 pl.jarex.autodziennik/.Odswiez",
+  "        -2m06s227ms  STOP-P: #u0a210/1 pl.jarex.autodziennik/.Odswiez onStartJob returned false",
+  "          -45s117ms START-P: #u0a210/1 pl.jarex.autodziennik/.Odswiez",
+  "          -45s107ms  STOP-P: #u0a210/1 pl.jarex.autodziennik/.Odswiez onStartJob returned false"
+ ],
+ "bledy": []
+}

@@ -1,0 +1,15 @@
+Performing Streamed Install
+Success
+Starting: Intent { cmp=pl.jarex.autodziennik/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: pl.jarex.autodziennik/.MainActivity
+TotalTime: 2565
+WaitTime: 2566
+Complete
+    versionCode=1 minSdk=26 targetSdk=35
+--- nowa na starą: 
+Performing Streamed Install
+adb: filename doesn't end .apk or .apex: -r
+    versionCode=1 minSdk=26 targetSdk=35
+    versionName=1.1.1
