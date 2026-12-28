@@ -125,7 +125,7 @@ export function openScan(ui, car) {
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), long = Math.max(pic.w, pic.h);
     const fit = () => { mark.rx = clamp(mark.rx, long * 0.02 / pic.w, 0.5); mark.ry = clamp(mark.ry, long * 0.02 / pic.h, 0.5); mark.x = clamp(mark.x, 0, 1); mark.y = clamp(mark.y, 0, 1); };
     const draw = () => {
-      svg.innerHTML = ring(); dot.hidden = !mark; $('[data-a=nomark]').textContent = mark ? 'Bez zaznaczenia' : 'Dodaj kółko';
+      svg.innerHTML = ring(); dot.hidden = !mark; $('[data-a=nomark]').textContent = mark ? 'Usuń' : 'Dodaj kółko';
       for (const k of ['less', 'more']) $('[data-a=' + k + ']').disabled = !mark;
       if (mark) { dot.style.left = clamp(mark.x + mark.rx * 0.707, 0, 1) * 100 + '%'; dot.style.top = clamp(mark.y + mark.ry * 0.707, 0, 1) * 100 + '%'; }
     };
@@ -238,11 +238,11 @@ export function keySheet(ui, after) {
   if (has) $('[data-a=forget]').onclick = () => { ui.setKey(null); dlg.close(); ui.notify('Usunięto klucz'); };
   f.onsubmit = async (e) => {
     e.preventDefault(); if (b.disabled) return;
-    const key = f.elements.klucz.value.trim(), error = $('#error');
-    if (key.length < 20 || /[^\x21-\x7e]/.test(key)) { error.textContent = 'To nie wygląda na klucz. Skopiuj go jeszcze raz w całości.'; return; }
-    b.disabled = true; b.textContent = 'Sprawdzam…'; error.textContent = '';
+    const key = f.elements.klucz.value.trim(), say = (t) => { $('#error').textContent = t; if (t) $('#error').scrollIntoView({ block: 'center' }); };
+    if (key.length < 20 || /[^\x21-\x7e]/.test(key)) { say('To nie wygląda na klucz. Skopiuj go jeszcze raz w całości.'); return; }
+    b.disabled = true; b.textContent = 'Sprawdzam…'; say('');
     try { await checkKey(key); if (!f.isConnected) return; ui.setKey(key); ui.notify('Rozpoznawanie jest włączone'); after ? after() : dlg.close(); }
-    catch (x) { if (f.isConnected) error.textContent = x.code === 'key' ? 'Google odrzucił ten klucz. Skopiuj go jeszcze raz.' : ERRORS[x.code] || 'Nie udało się sprawdzić klucza. ' + esc(x.detail || ''); }
+    catch (x) { if (f.isConnected) say(x.code === 'key' ? 'Google odrzucił ten klucz. Skopiuj go jeszcze raz.' : ERRORS[x.code] || 'Nie udało się sprawdzić klucza. ' + (x.detail || '')); }
     finally { if (b.isConnected) { b.disabled = false; b.textContent = 'Sprawdź i zapisz'; } }
   };
 }
