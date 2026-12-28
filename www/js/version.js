@@ -1,5 +1,11 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.4.0", date: "2026-12-28", changes: [
+    "Garaż jest ekranem startowym: wszystkie auta w jednym miejscu, a te ze zbliżającym się terminem są podświetlone.",
+    "Ekran „Auto” pokazuje dane tylko wybranego auta.",
+    "Dzwonek pokazuje liczbę zbliżających się terminów i otwiera listę dla wszystkich aut.",
+    "Przy wpisie widać ustawione przypomnienie, a z Garażu wybierasz, którego auta dotyczy nowy wpis."
+  ] },
   { version: "1.3.0", date: "2026-12-28", changes: [
     "Dzwonek we wpisie: przypomnienie ustawisz od razu przy wpisie. Data w przyszłości zapisuje się jako plan.",
     "Przebieg we wpisie jest opcjonalny.",

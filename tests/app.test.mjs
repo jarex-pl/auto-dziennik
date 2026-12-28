@@ -36,6 +36,9 @@ async function phone(name, url = URL0, droid = 0) {
     name, ctx, p,
     tap: async (a) => { const open = await p.evaluate(() => document.querySelector('#dialog').open); await p.locator((open ? '#dialog ' : '') + `button[data-a="${a}"]:visible`).first().click(); },
     tapLike: async (a) => { const open = await p.evaluate(() => document.querySelector('#dialog').open); await p.locator((open ? '#dialog ' : '') + `button[data-a^="${a}"]:visible`).first().click(); },
+    // opcje auta w Garażu: karta o danej nazwie (lub pierwsza) → działanie
+    car: async (what, name) => { await p.locator('#main .carcard', name ? { hasText: name } : {}).first().locator('button[data-a^="carmenu:"]').click(); await p.locator(`#dialog button[data-a^="${what}:"]`).click(); },
+    open: (name) => p.locator('#main .carcard', { hasText: name }).first().locator('.cc-main').click(),
     set: (n, v) => p.fill(`#dialog [name="${n}"]`, v),
     ok: () => p.click('#dialog button[type=submit]'),
     see: (t, s = '#main') => p.waitForFunction(([t, s]) => document.querySelector(s)?.innerText.replaceAll('\u00a0', ' ').includes(t), [t, s]),
@@ -60,18 +63,18 @@ await step('dodanie auta', async () => {
   await a.see('Toyota Test', '.hero'); await a.p.waitForSelector('.hero img.plate[alt="QA 777XY"]'); await a.see('50 000');
 });
 await step('wpisy: paliwo, olej z interwałem, polisa', async () => {
-  await a.tap('entry'); await a.tap('type:fuel'); await a.set('cost', '250,50'); await a.set('l', '40'); await a.set('km', '50100'); await a.ok(); await a.see('250,50 zł');
-  await a.tap('entry'); await a.set('km', '50200'); await a.set('cost', '400'); assert.equal(await a.p.inputValue('#dialog [name=oilM]'), '12'); await a.ok(); await a.see('400 zł');
-  await a.tap('entry'); await a.tap('type:shield'); await a.set('km', '50200'); await a.set('cost', '1200'); await a.ok(); await a.see('1 200 zł');
-  await a.tap('page:rem'); await a.see('lub 60 200 km'); await a.see('Ubezpieczenie OC'); assert.equal((await a.text()).split('Wymiana oleju').length, 2);
+  await a.tap('entryask'); await a.tap('type:fuel'); await a.set('cost', '250,50'); await a.set('l', '40'); await a.set('km', '50100'); await a.ok(); await a.see('250,50 zł');
+  await a.tap('entryask'); await a.set('km', '50200'); await a.set('cost', '400'); assert.equal(await a.p.inputValue('#dialog [name=oilM]'), '12'); await a.ok(); await a.see('400 zł');
+  await a.tap('entryask'); await a.tap('type:shield'); await a.set('km', '50200'); await a.set('cost', '1200'); await a.ok(); await a.see('1 200 zł');
+  await a.tap('remall'); await a.see('lub 60 200 km'); await a.see('Ubezpieczenie OC'); assert.equal((await a.text()).split('Wymiana oleju').length, 2);
 });
 await step('wizyta z godziną, powiadomienie i wpis z terminu', async () => {
-  await a.tap('page:rem'); await a.tap('remind'); await a.p.waitForSelector('#dialog img.plate'); await a.set('place', 'Warsztat Testowy, Lublin'); await a.set('time', '08:15');
+  await a.tap('remall'); await a.tap('remindask'); await a.p.waitForSelector('#dialog img.plate'); await a.set('place', 'Warsztat Testowy, Lublin'); await a.set('time', '08:15');
   assert.equal(await a.p.locator('#notifyChips .sel').count(), 2); await a.p.locator('#notifyChips button', { hasText: '2 godziny' }).click(); await a.shot('wizyta'); await a.ok(); await a.see('08:15'); await a.see('Warsztat Testowy'); await a.see('Jutro');
-  await a.p.reload(); await a.tap('page:rem'); await a.p.locator('#main .item', { hasText: 'Wizyta u mechanika' }).click(); assert.equal(await a.p.locator('#notifyChips .sel').count(), 3);
+  await a.p.reload(); await a.tap('remall'); await a.p.locator('#main .item', { hasText: 'Wizyta u mechanika' }).click(); assert.equal(await a.p.locator('#notifyChips .sel').count(), 3);
   const [d] = await Promise.all([a.p.waitForEvent('download'), a.tapLike('ics:').then(() => a.p.locator('[data-a=savefile]').click({ timeout: 3000 }).catch(() => {}))]); const ics = readFileSync(await d.path(), 'utf8'); assert.match(ics, /TRIGGER:-PT120M/); assert.match(ics, /LOCATION:Warsztat Testowy\\, Lublin/); await a.p.evaluate(() => document.querySelector('#dialog').close());
-  await a.p.locator('#main .item', { hasText: 'Wizyta u mechanika' }).click(); await a.tapLike('termdone:'); assert.equal(await a.p.inputValue('#dialog [name=title]'), 'Wizyta u mechanika'); await a.set('cost', '10'); await a.ok(); await a.see('Wizyta u mechanika'); await a.tap('page:rem'); await a.gone('Wizyta u mechanika');
-  await a.tap('remind'); await a.p.selectOption('#dialog [name=kind]', { label: 'Ubezpieczenie AC' }); assert.ok(await a.p.locator('#dialog [name=time]').count() === 0); await a.ok(); await a.see('Ubezpieczenie AC');
+  await a.p.locator('#main .item', { hasText: 'Wizyta u mechanika' }).click(); await a.tapLike('termdone:'); assert.equal(await a.p.inputValue('#dialog [name=title]'), 'Wizyta u mechanika'); await a.set('cost', '10'); await a.ok(); await a.see('Wizyta u mechanika'); await a.tap('remall'); await a.gone('Wizyta u mechanika');
+  await a.tap('remindask'); await a.p.selectOption('#dialog [name=kind]', { label: 'Ubezpieczenie AC' }); assert.ok(await a.p.locator('#dialog [name=time]').count() === 0); await a.ok(); await a.see('Ubezpieczenie AC');
 });
 await step('własne zdjęcie auta', async () => {
   await a.tap('page:home'); await a.tap('photo'); await a.p.setInputFiles('#upload', 'www/garaz.png'); await a.p.waitForSelector('#crop:not([hidden])'); await a.ok();
@@ -83,17 +86,17 @@ await step('kadr zdjęcia: przesuwanie i przybliżenie, stała ramka', async () 
   await a.p.waitForFunction((s) => document.querySelector('.hero .own img')?.getAttribute('style') === s, st); assert.equal((await a.p.locator('.view').boundingBox()).height, h1);
 });
 await step('wpis bez przebiegu, dzwonek i plan na przyszłość', async () => {
-  await a.tap('entry'); await a.tap('type:warn'); await a.set('title', 'Żarówka'); await a.set('cost', '20'); await a.p.click('.bellbtn'); await a.p.click('#dialog2 [data-d]:nth-child(3)'); await a.p.click('#dialog2 [type=submit]'); await a.see('7 dni i 1 dzień wcześniej', '.bellbtn'); await a.ok(); await a.see('Żarówka');
-  assert.ok(!/Żarówka\s+\d+ \S+ \d{4}\s*·\s*\d/.test(await a.text())); await a.tap('page:home'); await a.see('50 200'); await a.tap('page:rem'); await a.see('Żarówka');
-  await a.tap('page:book'); await a.p.locator('#main .item', { hasText: 'Żarówka' }).click(); await a.p.click('.bellbtn'); await a.p.click('#dialog2 [data-r]'); await a.see('Ustaw przypomnienie', '.bellbtn'); await a.ok(); await a.tap('page:rem'); await a.gone('Żarówka');
-  await a.tap('page:home'); await a.tap('entry'); await a.set('title', 'Klocki hamulcowe'); await a.set('date', plus(5)); await a.see('To plan na przyszłość', '#dialog'); await a.shot('plan'); await a.ok(); await a.see('Klocki hamulcowe'); await a.see('Za 5 dni');
+  await a.tap('entryask'); await a.tap('type:warn'); await a.set('title', 'Żarówka'); await a.set('cost', '20'); await a.p.click('.bellbtn'); await a.p.click('#dialog2 [data-d]:nth-child(3)'); await a.p.click('#dialog2 [type=submit]'); await a.see('7 dni i 1 dzień wcześniej', '.bellbtn'); await a.ok(); await a.see('Żarówka');
+  assert.ok(!/Żarówka\s+\d+ \S+ \d{4}\s*·\s*\d/.test(await a.text())); await a.tap('page:home'); await a.see('50 200'); await a.tap('remall'); await a.see('Żarówka');
+  await a.tap('page:book'); await a.p.locator('#main .item', { hasText: 'Żarówka' }).click(); await a.p.click('.bellbtn'); await a.p.click('#dialog2 [data-r]'); await a.see('Ustaw przypomnienie', '.bellbtn'); await a.ok(); await a.tap('remall'); await a.gone('Żarówka');
+  await a.tap('page:home'); await a.tap('entryask'); await a.set('title', 'Klocki hamulcowe'); await a.set('date', plus(5)); await a.see('To plan na przyszłość', '#dialog'); await a.shot('plan'); await a.ok(); await a.see('Klocki hamulcowe'); await a.see('Za 5 dni');
   await a.p.locator('#main .item', { hasText: 'Klocki' }).click(); await a.tapLike('delete:'); await a.tapLike('confirm:'); await a.gone('Klocki');
 });
 await step('dane zostają po zamknięciu i otwarciu', async () => { await a.tap('page:cost'); await a.p.reload(); await a.see('Toyota Test', '.hero'); await a.tap('page:book'); await a.see('1 200 zł'); });
 await step('praca bez internetu', async () => {
   await a.p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active && (await caches.keys()).length > 0);
   await a.p.reload(); await a.see('Toyota Test'); await a.ctx.setOffline(true); await a.p.reload(); await a.see('Toyota Test');
-  await a.tap('entry'); await a.tap('type:wash'); await a.set('cost', '35'); await a.ok(); await a.see('Mycie auta');
+  await a.tap('entryask'); await a.tap('type:wash'); await a.set('cost', '35'); await a.ok(); await a.see('Mycie auta');
   await a.see('Offline', '#head');
   await a.p.reload(); await a.tap('page:book'); await a.see('Mycie auta'); await a.ctx.setOffline(false);
 });
@@ -108,37 +111,37 @@ await step('kopia zapasowa: zapis, złe hasło, wczytanie', async () => {
   copyFile = 'tests/zrzuty/kopia.json'; await d.saveAs(copyFile); assert.ok(!readFileSync(copyFile, 'utf8').includes('Toyota')); await a.p.evaluate(() => document.querySelector('#dialog').close());
   await a.tap('account'); await a.tap('backup'); await a.tap('backupload'); await a.p.setInputFiles('#dialog [name=file]', copyFile); await a.set('p1', 'zle-haslo-1'); await a.ok(); await a.see('Złe hasło', '#error');
   await a.set('p1', 'kopia-haslo'); await a.ok(); await a.see('masz już to auto', '#dialog'); await a.p.check('#dialog [name=c0]'); await a.ok(); await a.closed();
-  await a.p.waitForFunction(() => document.querySelectorAll('#main .gcar').length === 2);
-  await a.p.locator('#main .gcar button.grow').nth(1).click(); await a.see('Toyota Test', '.hero'); await a.tap('page:rem'); await a.see('lub 60 200 km'); await a.tap('page:book'); await a.see('Mycie auta');
-  await a.tap('page:car'); await a.p.locator('#main button[data-a^="editcar:"]').nth(1).click(); await a.set('name', 'Auto z kopii'); await a.ok(); await a.see('Auto z kopii');
-  await a.p.locator('#main .gcar button.grow').nth(0).click(); await a.see('Toyota Test', '.hero');
+  await a.p.waitForFunction(() => document.querySelectorAll('#main .carcard').length === 2);
+  await a.p.locator('#main .cc-main').nth(1).click(); await a.see('Toyota Test', '.hero'); await a.p.evaluate(() => { window.drugie = document.querySelector('.dotbar .on').dataset.a; }); await a.tap('remall'); await a.see('lub 60 200 km'); await a.tap('page:book'); await a.see('Mycie auta');
+  await a.tap('page:home'); await a.p.click('.hero .platebtn'); await a.set('name', 'Auto z kopii'); await a.ok(); await a.see('Auto z kopii');
+  await a.tap('page:car'); await a.open('Toyota Test'); await a.see('Toyota Test', '.hero');
 });
 
 if (FULL) {
   await step('zaproszenie kodem i dołączenie z linku', async () => {
-    await a.tap('page:car'); await a.p.locator('#main button[data-a^="share:"]').first().click(); await a.tapLike('invite:'); await a.see('Co udostępnić?', '#dialog'); await a.p.click('#dialog button[data-a$=":one"]');
+    await a.tap('page:car'); await a.car('share', 'Toyota Test'); await a.tapLike('invite:'); await a.see('Co udostępnić?', '#dialog'); await a.p.click('#dialog button[data-a$=":one"]');
     await a.p.waitForSelector('.qr svg'); code = (await a.text('.code')).replace(/[^A-Z0-9]/g, ''); assert.equal(code.length, 10); await a.shot('zaproszenie'); await a.tap('close');
     b = await phone('Marek', URL0 + '#dolacz-' + code); await b.see('Wspólne auto', '#dialog'); await b.ok(); await b.see('Jeszcze konto', '#dialog'); await signUp(b, 'Marek', mailB);
     await b.see('Wspólne auto', '#dialog'); await b.ok(); await b.see('Toyota Test', '.hero'); await b.p.waitForSelector('.hero .own img');
     await b.tap('page:book'); await b.see('Mycie auta'); await b.see('Ola'); await b.tap('page:car'); assert.ok(!(await b.text()).includes('Auto z kopii'));
   });
   await step('zmiany na żywo w obie strony', async () => {
-    await b.tap('entry'); await b.tap('type:warn'); await b.set('title', 'Wymiana klocków'); await b.set('cost', '777'); await b.ok(); await b.see('777 zł');
+    await b.tap('entryask'); await b.tap('type:warn'); await b.set('title', 'Wymiana klocków'); await b.set('cost', '777'); await b.ok(); await b.see('777 zł');
     await a.see('Marek · nowy wpis: Wymiana klocków', '#toast'); await a.tap('page:book'); await a.see('777 zł'); await a.see('Marek');
-    await a.tap('entry'); await a.tap('type:parking'); await a.set('cost', '12'); await a.ok(); await b.tap('page:book'); await b.see('Parking'); await b.shot('na-zywo');
+    await a.tap('entryask'); await a.tap('type:parking'); await a.set('cost', '12'); await a.ok(); await b.tap('page:book'); await b.see('Parking'); await b.shot('na-zywo');
     await a.p.locator('#main .item', { hasText: 'Wymiana klocków' }).click(); await a.see('Dodane przez: Marek', '#dialog'); await a.set('cost', '700'); await a.ok(); await b.see('700 zł');
-    await b.tap('page:car'); await b.tapLike('share:'); await b.see('nowy wpis: Parking', '#log'); await b.tap('close');
+    await b.tap('page:car'); await b.car('share'); await b.see('nowy wpis: Parking', '#log'); await b.tap('close');
   });
   await step('kosz i przywrócenie', async () => {
-    await a.tap('page:car'); await a.p.locator('#main button[data-a^="editcar:"]').first().click(); await a.tapLike('delcar:'); await a.see('zniknie też u: Marek', '#dialog'); await a.tapLike('delcarok:'); await a.see('Kosz (1)');
+    await a.tap('page:car'); await a.car('delcar', 'Toyota Test'); await a.see('zniknie też u: Marek', '#dialog'); await a.tapLike('delcarok:'); await a.see('Kosz (1)');
     await b.see('Twój garaż jest pusty'); await a.tap('trash'); await a.tapLike('restore:'); await b.see('Toyota Test'); await a.see('Toyota Test');
   });
   await step('odebranie dostępu, stary kod nie działa', async () => {
-    await a.p.locator('#main button[data-a^="share:"]').first().click(); await a.tapLike('kick:'); await a.tapLike('kickok:'); await b.see('Twój garaż jest pusty');
+    await a.tap('page:car'); await a.car('share', 'Toyota Test'); await a.tapLike('kick:'); await a.tapLike('kickok:'); await b.see('Twój garaż jest pusty');
     await b.tap('join'); await b.set('code', code); await b.ok(); await b.p.waitForFunction(() => document.querySelector('#error')?.textContent.length > 5); await b.tap('close');
   });
   await step('usunięcie na zawsze', async () => {
-    await a.tap('page:car'); await a.p.locator('#main .gcar', { hasText: 'Auto z kopii' }).locator('button[data-a^="editcar:"]').click(); await a.tapLike('delcar:'); await a.tapLike('delcarok:'); await a.tap('trash'); await a.tapLike('purge:'); await a.tapLike('purgeok:'); await a.closed(); await a.gone('Kosz (');
+    await a.tap('page:car'); await a.car('delcar', 'Auto z kopii'); await a.tapLike('delcarok:'); await a.tap('trash'); await a.tapLike('purge:'); await a.tapLike('purgeok:'); await a.closed(); await a.gone('Kosz (');
   });
 }
 await step('aplikacja na Androida: dane widgetów, powiadomienia, otwieranie', async () => {
@@ -146,8 +149,8 @@ await step('aplikacja na Androida: dane widgetów, powiadomienia, otwieranie', a
   const until = async (ok) => { for (let i = 0; i < 60; i++) { const x = await last(); if (x && ok(x)) return x; await new Promise((r) => setTimeout(r, 250)); } throw new Error('brak danych: ' + JSON.stringify(await last())?.slice(0, 300)); };
   await until((x) => x.signed === false && !x.cars.length); await signUp(d, 'Droid', `droid${stamp}@example.com`); await d.see('Twój garaż jest pusty'); await until((x) => x.signed && !x.cars.length);
   await d.tap('editcar'); await d.set('name', 'Auto Droid'); await d.set('km', '1000'); await d.set('plate', 'QD 11111'); await d.ok(); await d.see('Auto Droid', '.hero');
-  await d.tap('page:rem'); await d.tap('remind'); await d.set('time', '10:30'); await d.set('place', 'Warsztat'); await d.ok(); await d.see('10:30');
-  await d.tap('entry'); await d.tap('type:fuel'); await d.set('cost', '1234,50'); await d.ok(); await d.see('1 234,50 zł');
+  await d.tap('remall'); await d.tap('remindask'); await d.set('time', '10:30'); await d.set('place', 'Warsztat'); await d.ok(); await d.see('10:30');
+  await d.tap('entryask'); await d.tap('type:fuel'); await d.set('cost', '1234,50'); await d.ok(); await d.see('1 234,50 zł');
   const x = await until((v) => v.cars[0]?.entries.length === 1 && v.cars[0].terms.length === 1 && v.cars[0].alerts.length > 0), c = x.cars[0];
   assert.equal(c.cost.replaceAll('\u00a0', ' '), '1 234,50 zł'); assert.ok(c.img.length > 5000); assert.equal(c.costs[0].part, 1000); assert.match(c.terms[0].sub, /10:30 · Warsztat/);
   const visit = await d.p.evaluate((day) => new Date(day + 'T10:30:00').getTime(), c.terms[0].date), hour = c.alerts.find((k) => k.at === visit - 36e5); assert.ok(hour, JSON.stringify(c.alerts)); assert.match(hour.title, /^Za godzinę: Wizyta u mechanika$/); assert.match(hour.text, /Auto Droid \(QD 11111\)/);
@@ -156,12 +159,14 @@ await step('aplikacja na Androida: dane widgetów, powiadomienia, otwieranie', a
   await d.p.evaluate((k) => window.autoOpen({ go: 'add', car: k, id: '' }), c.id); await d.see('Dodaj wpis', '#dialogTitle'); await d.p.evaluate(() => window.autoBack());
   await d.tap('account'); await d.see('Widgety na ekranie', '#dialog'); await d.tap('notify'); await d.see('Powiadomienia są włączone', '#dialog'); await d.tap('close');
 });
-await step('kilka aut: najpilniejsze na pulpicie, reszta pod spodem, wybór aut', async () => {
+await step('kilka aut: Garaż z podświetleniem, Auto tylko z jednym autem, dzwonek ze wszystkimi', async () => {
   const k = await phone('Kilka'); await signUp(k, 'Kilka', `kilka${stamp}@example.com`); await k.see('Twój garaż jest pusty');
-  for (const [i, n] of ['Pierwsze', 'Drugie', 'Trzecie'].entries()) { if (i) { await k.tap('page:car'); } await k.tap('editcar'); await k.set('name', n); await k.set('km', '100'); await k.ok(); await k.see(n, '.hero'); if (i < 2) { await k.tap('page:rem'); await k.tap('remind'); await k.p.selectOption('#dialog [name=kind]', { label: 'Badanie techniczne' }); await k.set('date', plus(i ? 3 : 9)); await k.ok(); await k.see('Badanie'); } }
-  await k.see('Terminy innych aut'); await k.p.reload(); await k.see('Drugie', '.hero'); await k.see('Pierwsze', '.alerts'); await k.shot('kilka-aut'); await k.tap('remall'); await k.see('Drugie'); await k.see('Pierwsze');
+  for (const [i, n] of ['Pierwsze', 'Drugie', 'Trzecie'].entries()) { if (i) { await k.tap('page:car'); } await k.tap('editcar'); await k.set('name', n); await k.set('km', '100'); await k.ok(); await k.see(n, '.hero'); if (i < 2) { await k.tap('page:rem'); await k.tap('remindask'); await k.p.selectOption('#dialog [name=kind]', { label: 'Badanie techniczne' }); await k.set('date', plus(i ? 3 : 9)); await k.ok(); await k.see('Badanie'); } }
+  assert.ok(!/Pierwsze|Drugie|Badanie/.test(await k.text())); await k.p.reload(); await k.see('2 auta mają zbliżające się terminy'); assert.match(await k.p.locator('.carcard').first().innerText(), /Drugie/); assert.equal(await k.p.locator('.carcard.hot').count(), 2); assert.equal(await k.text('.num'), '2'); await k.shot('garaz');
+  await k.open('Trzecie'); await k.see('Trzecie', '.hero'); assert.ok(!/Badanie/.test(await k.text())); await k.tap('remall'); await k.see('Zbliżają się'); await k.see('Drugie'); await k.see('Pierwsze'); await k.shot('terminy-wszystkie');
+  await k.tap('page:car'); await k.tap('entryask'); await k.see('Którego auta dotyczy wpis?', '#dialog'); await k.p.locator('#dialog .carpick', { hasText: 'Pierwsze' }).click(); await k.see('Pierwsze', '#dialog'); await k.tap('close'); await k.tap('remall');
   await k.p.locator('#main .item', { hasText: 'Pierwsze' }).click(); await k.see('Pierwsze', '#dialog'); await k.tap('close');
-  await k.tap('page:car'); await k.tap('carspick'); await k.shot('wybor-aut'); await k.p.locator('#dialog .carpick', { hasText: 'Drugie' }).locator('input').uncheck(); await k.tap('carsok'); await k.see('Pierwsze', '.hero'); await k.tap('page:car'); await k.gone('Drugie'); await k.see('Ukryte auta (1)'); await k.p.reload(); await k.see('Pierwsze', '.hero');
+  await k.tap('page:car'); await k.tap('carspick'); await k.shot('wybor-aut'); await k.p.locator('#dialog .carpick', { hasText: 'Drugie' }).locator('input').uncheck(); await k.tap('carsok'); await k.gone('Drugie'); await k.see('Ukryte auta (1)'); await k.p.reload(); await k.see('Pierwsze'); await k.gone('Drugie');
 });
 await step('aktualizacja bez utraty danych', async () => {
   await a.tap('account'); await a.tap('checkupdate'); await a.see('Masz najnowszą wersję', '#dialog'); await a.shot('najnowsza'); await a.tap('close');
