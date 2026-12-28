@@ -1,5 +1,5 @@
 // Raport PDF: ładowany dopiero po otwarciu okna raportu
-window.makeReport=async function({cars,types,period,sections,loc,money,dt,today,remText,mileageOf,crop,cropRect}){
+window.makeReport=async function({cars,types,period,sections,loc,money,dt,today,remText,mileageOf,crop,drawCrop}){
 const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4',compress:true});
 for(const [style,data] of Object.entries(window.pdfFonts)){doc.addFileToVFS('Inter-'+style+'.ttf',data);doc.addFont('Inter-'+style+'.ttf','Inter',style)}
 const L=16,R=194,W=R-L,ink=[17,26,33],soft=[96,109,122],teal=[13,133,109],line=[221,227,232];
@@ -12,10 +12,10 @@ const table=o=>{doc.autoTable({margin:{left:L,right:210-R,top:18,bottom:20},them
 const title=(s,y)=>{if(y>252){doc.addPage();y=22}put(s,L,y,13,ink,'bold');return y+3};
 async function picture(c){
  try{
-  const im=new Image(),own=typeof c.pic==='string';k=own?crop(c.pic,c.y):null;im.src=own?k.src:'garaz.png';await im.decode();
+  const im=new Image(),own=typeof c.pic==='string',k=own?crop(c.pic,c.y):null;im.src=own?k.src:'garaz.png';await im.decode();
   const ratio=84/36,cv=document.createElement('canvas');cv.width=1008;cv.height=432;
   let w=im.naturalWidth,h=im.naturalHeight,sx,sy,sw,sh;
-  if(own)[sx,sy,sw,sh]=cropRect(w,h,ratio,k);
+  if(own){drawCrop(cv.getContext('2d'),cv.width,cv.height,im,k);return cv.toDataURL('image/jpeg',.86)}
   else{sh=h/3-4;sw=sh*ratio;sx=Math.min(w-sw,w*.59-sw/2);sy=c.pic*h/3+2}
   cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.86)
  }catch{return null}

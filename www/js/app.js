@@ -46,6 +46,7 @@ const paths={
  qr:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H17V17H14ZM21 14V17M17 21H21V20M14 21V20',
  exit:'M9 21H5Q3 21 3 19V5Q3 3 5 3H9M16 17L21 12 16 7M21 12H9',
  dots:'M12 5V5.100M12 12V12.100M12 19V19.100',right:'M9 6L15 12 9 18',
+ minus:'M5 12H19',
  photo:'M3 5Q3 3 5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19ZM3 17L9 11 14 16 16 14 21 19M17 8A1.5 1.5 0 1 1 14 8A1.5 1.5 0 1 1 17 8Z'
 };
 function ic(k,n=22){return '<svg class="ico" style="--i:'+n+'px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(k==='other'||k==='dots'?3.2:1.75)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'}
@@ -71,14 +72,36 @@ const sorted=a=>[...a].sort((a,b)=>b.date.localeCompare(a.date)||(a.km&&b.km?b.k
 const CROP={x:50,y:50,z:1};
 function crop(pic,y=50){
 const i=typeof pic==='string'?pic.lastIndexOf('#kadr='):-1;if(i<0)return {src:pic,...CROP,y};
-const [x,yy,z]=pic.slice(i+6).split(',').map(Number),ok=(v,a,b,d)=>v>=a&&v<=b?v:d;return {src:pic.slice(0,i),x:ok(x,0,100,50),y:ok(yy,0,100,50),z:ok(z,1,4,1)}
+const [x,yy,z]=pic.slice(i+6).split(',').map(Number),ok=(v,a,b,d)=>v>=a&&v<=b?v:d;return {src:pic.slice(0,i),x:ok(x,0,100,50),y:ok(yy,0,100,50),z:ok(z,.4,4,1)}
 }
 const withCrop=(src,k)=>src+'#kadr='+[k.x,k.y].map(v=>Math.round(v*10)/10).join(',')+','+Math.round(k.z*100)/100;
-/** Wycinek zdjęcia widoczny w ramce o danych proporcjach (raport PDF i widgety). */
-function cropRect(w,h,ratio,k){const wide=w/h>=ratio,sw=(wide?h*ratio:w)/k.z,sh=sw/ratio;return [(w-sw)*k.x/100,(h-sh)*k.y/100,sw,sh]}
+/** Proporcje zdjęcia odczytane wprost z nagłówka JPEG, więc układ jest gotowy, zanim zdjęcie się wyświetli. */
+const ratios=new Map();
+function ratioOf(src){
+const key=src.length+src.slice(-40);if(ratios.has(key))return ratios.get(key);let out=1.5;
+try{
+const b=Uint8Array.from(atob(src.slice(23,23+16000)),c=>c.charCodeAt(0));
+for(let i=2;i<b.length-9&&b[i]===255;){const m=b[i+1];if(m>=0xC0&&m<=0xCF&&![0xC4,0xC8,0xCC].includes(m)){out=((b[i+7]<<8)+b[i+8])/((b[i+5]<<8)+b[i+6]);break}i+=2+(b[i+2]<<8)+b[i+3]}
+}catch{}
+if(!(out>.1&&out<10))out=1.5;ratios.set(key,out);return out
+}
+/** Skala, przy której widać całe zdjęcie w ramce 2,35:1 (1 = zdjęcie wypełnia ramkę). */
+const FRAME=2.35,wholeZoom=r=>Math.min(r/FRAME,FRAME/r);
+/** Rysuje zdjęcie tak jak w aplikacji: wykadrowane, a gdy jest oddalone, na rozmytym tle z tego samego zdjęcia. */
+function drawCrop(g,W,H,im,k){
+const w0=im.naturalWidth,h0=im.naturalHeight,cover=Math.max(W/w0,H/h0),w=w0*cover*k.z,h=h0*cover*k.z,x=(W-w)*k.x/100,y=(H-h)*k.y/100;
+if(w>=W-1&&h>=H-1){g.drawImage(im,x,y,w,h);return}
+const small=document.createElement('canvas');small.width=24;small.height=Math.max(4,Math.round(24*H/W));const q=small.getContext('2d'),c2=Math.max(24/w0,small.height/h0);q.drawImage(im,(24-w0*c2)/2,(small.height-h0*c2)/2,w0*c2,h0*c2);
+g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(small,-W*.04,-H*.04,W*1.08,H*1.08);g.fillStyle='rgba(8,12,17,.45)';g.fillRect(0,0,W,H);
+const cv=document.createElement('canvas');cv.width=Math.ceil(w);cv.height=Math.ceil(h);const t=cv.getContext('2d');t.drawImage(im,0,0,w,h);t.globalCompositeOperation='destination-in';
+for(const [on,x1,y1] of [[w<W-1,w,0],[h<H-1,0,h]])if(on){const f=t.createLinearGradient(0,0,x1,y1);[[0,0],[.07,1],[.93,1],[1,0]].forEach(([p,a])=>f.addColorStop(p,'rgba(0,0,0,'+a+')'));t.fillStyle=f;t.fillRect(0,0,cv.width,cv.height)}
+g.drawImage(cv,x,y)
+}
 function photo(c){
-const own=typeof c.pic==='string',k=own&&c.pic?crop(c.pic,c.y):null;
-return '<div class="bgpic '+(own?'own':'')+'">'+(own?!k?'':'<img alt="" src="'+esc(k.src)+'" style="object-position:'+k.x+'% '+k.y+'%;transform-origin:'+k.x+'% '+k.y+'%;transform:scale('+k.z+')">':'<img alt="" class="sprite" src="garaz.png" style="--shift:'+[-.12,-100.68,-201.45][c.pic]+'%">')+'</div>';
+const own=typeof c.pic==='string',k=own&&c.pic?crop(c.pic,c.y):null;let body='';
+if(!own)body='<img alt="" class="sprite" src="garaz.png" style="--shift:'+[-.12,-100.68,-201.45][c.pic]+'%">';
+else if(k){const r=ratioOf(k.src),src=esc(k.src),cw=Math.max(1,r/FRAME)*k.z,ch=Math.max(1,FRAME/r)*k.z;body=(k.z<1?'<img alt="" class="fill" src="'+src+'">':'')+'<img alt="" class="main'+(cw<.99?' fx':'')+(ch<.99?' fy':'')+'" src="'+src+'" style="--r:'+r.toFixed(4)+';--z:'+k.z+';--x:'+k.x+';--y:'+k.y+'">'}
+return '<div class="bgpic '+(own?'own':'')+'">'+body+'</div>';
 }
 const plates={};
 function plate(c){
@@ -182,7 +205,7 @@ const late=p<0;return '<article class="carcard'+(p<1e9?late?' late':' hot':'')+'
 }
 function carMenu(id){
 const c=byId(id);if(!c)return;
-show('Opcje auta','<div class="panel">'+row('editcar:'+id,'edit','Edytuj dane','Nazwa, silnik, przebieg, tablica')+row('photo:'+id,'camera','Zmień zdjęcie','Wybór i kadrowanie')+row('share:'+id,'users','Wspólne auto',c.people.length>1?'Z: '+esc(others(c).join(', ')):'Zaproś drugą osobę')+row('delcar:'+id,'trash',mine(c)?'Usuń auto':'Usuń u mnie','','#ff8b89')+'</div>',c.name,c)
+show('Opcje auta','<div class="panel">'+row('editcar:'+id,'edit','Edytuj dane','Nazwa, silnik, przebieg, tablica')+row('photo:'+id,'camera','Zdjęcie i kadr','Oddal, przybliż, przesuń lub wybierz inne')+row('share:'+id,'users','Wspólne auto',c.people.length>1?'Z: '+esc(others(c).join(', ')):'Zaproś drugą osobę')+row('delcar:'+id,'trash',mine(c)?'Usuń auto':'Usuń u mnie','','#ff8b89')+'</div>',c.name,c)
 }
 /** Lista aut do wyboru. action: co zrobić po wskazaniu auta. */
 function carList(title,action){
@@ -397,10 +420,10 @@ const min=Math.max(0,...car().entries.map(e=>e.km));if(+d.km<min)return error('W
 }
 function editCar(id,onlyPhoto=false){
 const c=byId(id),first=typeof c?.pic==='string'&&c.pic?crop(c.pic,c.y):null;draftPic=first?first.src:c?.pic??0;draftCrop=first?{x:first.x,y:first.y,z:first.z}:{...CROP};
-form(onlyPhoto?'Tło samochodu':c?'Edytuj auto':'Dodaj auto',(onlyPhoto?'':field('Marka i model','name',c?.name,'required maxlength="34" placeholder="np. Toyota Corolla"')+
+form(onlyPhoto?'Zdjęcie auta':c?'Edytuj auto':'Dodaj auto',(onlyPhoto?'':field('Marka i model','name',c?.name,'required maxlength="34" placeholder="np. Toyota Corolla"')+
 two(field('Rocznik','year',c?.year||year,'type="number" inputmode="numeric" min="1886" max="'+(year+1)+'" required'),field('Silnik','engine',c?.engine,'maxlength="26" placeholder="np. 1.5 Hybrid"'))+
 two(field('Przebieg (km)','km',c?loc(Math.max(c.km,...c.entries.map(e=>e.km))):'0',num),field('Nr rejestracyjny','plate',c?.plate,'class="upper" maxlength="10" pattern="[A-Za-z0-9 ]*" title="Tylko litery, cyfry i odstęp" autocapitalize="characters" placeholder="np. QA 12345"')))+
-'<div class="sample"></div><div class="thumbs">'+names.map((n,j)=>btn('sample:'+j,photo({pic:j}),'thumb',n)).join('')+'</div><div id="crop" hidden><p class="caption">Przesuń zdjęcie palcem, żeby auto było na środku. Tak samo będzie wyglądać na pulpicie.</p><label class="field">Przybliżenie<input type="range" min="1" max="3" step="0.01" value="'+draftCrop.z+'"></label></div>'+
+'<div class="sample"></div><div class="thumbs">'+names.map((n,j)=>btn('sample:'+j,photo({pic:j}),'thumb',n)).join('')+'</div><div id="crop" hidden><p class="caption">Przesuń zdjęcie palcem i ustaw wielkość tak, żeby auto sięgało od jednej kreski do drugiej. Wtedy wszystkie auta będą podobnej wielkości.</p><div class="zoomrow">'+btn('zoom:-1',ic('minus',20),'circle','Oddal')+'<input type="range" min="0.4" max="3" step="0.01" value="'+draftCrop.z+'" aria-label="Wielkość auta">'+btn('zoom:1',ic('plus',20),'circle','Przybliż')+'</div><div class="wrap">'+btn('fit:whole','Całe zdjęcie','chip')+btn('fit:fill','Wypełnij','chip')+btn('fit:center','Wyśrodkuj','chip')+'</div></div>'+
 btn('upload',ic('photo')+'Wybierz zdjęcie z telefonu','ghost')+'<input id="upload" type="file" accept="image/jpeg,image/png,image/webp" hidden><p class="caption">Zdjęcie zostanie pomniejszone. Zobaczą je tylko osoby, które mają dostęp do tego auta.</p>',d=>{
 if(!onlyPhoto&&!d.name)return error('Podaj markę i model auta.');
 if(c&&!byId(c.id))return error('To auto nie jest już dostępne.');
@@ -409,8 +432,8 @@ const own=typeof draftPic==='string',full=own&&draftPic?withCrop(draftPic,draftC
 if(!onlyPhoto)Object.assign(entry,{name:d.name,year:+d.year,engine:d.engine,km:+d.km,plate:d.plate.toUpperCase().replace(/\s+/g,' ')});
 const nid=store.saveCar(c?.id,entry,own&&draftPic&&!same?full:undefined);
 if(!c){wanted=nid;wantedNew=true;localSet('auto',nid);page='home'}
-done(onlyPhoto?'Zmieniono tło':c?'Zapisano zmiany':'Dodano auto',!c)
-},onlyPhoto?'Ustaw tło':c?'Zapisz zmiany':'Dodaj auto',c&&!onlyPhoto?'delcar:'+c.id:'',onlyPhoto?c.name:'');
+done(onlyPhoto?'Zapisano zdjęcie':c?'Zapisano zmiany':'Dodano auto',!c)
+},onlyPhoto?'Zapisz zdjęcie':c?'Zapisz zmiany':'Dodaj auto',c&&!onlyPhoto?'delcar:'+c.id:'',onlyPhoto?c.name:'');
 const input=$('#upload');
 input.onchange=async()=>{
 const f=input.files[0];if(!f)return;
@@ -426,9 +449,9 @@ const at=new Map();let gap=0;
 const spread=()=>{const [a,b]=[...at.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 box.onpointerdown=e=>{if(typeof draftPic!=='string')return;box.setPointerCapture(e.pointerId);at.set(e.pointerId,{x:e.clientX,y:e.clientY});if(at.size===2)gap=spread()};
 box.onpointermove=e=>{
-const o=at.get(e.pointerId),im=box.querySelector('img');if(!o||!im?.naturalWidth)return;const dx=e.clientX-o.x,dy=e.clientY-o.y;at.set(e.pointerId,{x:e.clientX,y:e.clientY});
-if(at.size===2){const g=spread();draftCrop.z=Math.min(3,Math.max(1,draftCrop.z*g/(gap||g)));gap=g;$('#crop input').value=draftCrop.z}
-else{const W=box.clientWidth,H=box.clientHeight,k=Math.max(W/im.naturalWidth,H/im.naturalHeight)*draftCrop.z,ox=im.naturalWidth*k-W,oy=im.naturalHeight*k-H,fit=v=>Math.min(100,Math.max(0,v));if(ox>1)draftCrop.x=fit(draftCrop.x-dx/ox*100);if(oy>1)draftCrop.y=fit(draftCrop.y-dy/oy*100)}
+const o=at.get(e.pointerId);if(!o)return;const dx=e.clientX-o.x,dy=e.clientY-o.y;at.set(e.pointerId,{x:e.clientX,y:e.clientY});
+if(at.size===2){const g=spread();draftCrop.z=Math.min(3,Math.max(.4,draftCrop.z*g/(gap||g)));gap=g;$('#crop input').value=draftCrop.z}
+else{const W=box.clientWidth,H=box.clientHeight,ra=ratioOf(draftPic),w=Math.max(W,H*ra)*draftCrop.z,ox=w-W,oy=w/ra-H,fit=v=>Math.min(100,Math.max(0,v));if(Math.abs(ox)>1)draftCrop.x=fit(draftCrop.x-dx/ox*100);if(Math.abs(oy)>1)draftCrop.y=fit(draftCrop.y-dy/oy*100)}
 sample()};
 box.onpointerup=box.onpointercancel=e=>at.delete(e.pointerId)
 }
@@ -446,7 +469,7 @@ throw Error('size')
 }finally{URL.revokeObjectURL(url)}
 }
 function sample(){
-const own=typeof draftPic==='string';$('.sample').innerHTML=photo({pic:own&&draftPic?withCrop(draftPic,draftCrop):draftPic,y:50});$('.sample').classList.toggle('drag',own);$$('.thumb').forEach((el,i)=>el.classList.toggle('on',i===draftPic));$('#crop').hidden=typeof draftPic!=='string';$('#error').textContent=''
+const own=typeof draftPic==='string';$('.sample').innerHTML=photo({pic:own&&draftPic?withCrop(draftPic,draftCrop):draftPic,y:50})+(own?'<i class="guide"></i>':'');$('.sample').classList.toggle('drag',own);$$('.thumb').forEach((el,i)=>el.classList.toggle('on',i===draftPic));$('#crop').hidden=typeof draftPic!=='string';$('#error').textContent=''
 }
 let pdfLibs;
 const loadingScripts={},script=src=>loadingScripts[src]??=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.append(e)});
@@ -471,7 +494,7 @@ if(!sections.sum&&!sections.hist&&!sections.rem)return error('Zaznacz podsumowan
 b.textContent='Tworzę raport…';
 try{
 await loadPdf();
-const blob=await makeReport({cars:o.data.map(x=>({...x,car:{...x.car,rem:[...x.car.rem].sort((a,b)=>a.date&&b.date?a.date.localeCompare(b.date):a.date?-1:b.date?1:a.km-b.km)}})),types,crop,cropRect,period:o.label,sections,loc,money,dt,today,mileageOf:kmOf,remText:(r,c)=>[termText(r),remLeft(r,kmOf(c))]});
+const blob=await makeReport({cars:o.data.map(x=>({...x,car:{...x.car,rem:[...x.car.rem].sort((a,b)=>a.date&&b.date?a.date.localeCompare(b.date):a.date?-1:b.date?1:a.km-b.km)}})),types,crop,drawCrop,period:o.label,sections,loc,money,dt,today,mileageOf:kmOf,remText:(r,c)=>[termText(r),remLeft(r,kmOf(c))]});
 const name=('AutoDziennik '+(d.which==='all'?'wszystkie auta':byId(d.which).name)+' '+o.file).replaceAll('ł','l').replaceAll('Ł','L').normalize('NFD').replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,'-')+'.pdf';
 if(b.isConnected)deliver(blob,name,'Raport PDF jest gotowy')
 }catch{if(b.isConnected)error('Raport nie powstał. Spróbuj ponownie.')}
@@ -514,8 +537,8 @@ const own=typeof c.pic==='string',k=own?crop(c.pic,c.y):null,key=(own?c.pic:'g'+
 try{
 const im=new Image();im.src=own?k.src:'garaz.png';await im.decode();
 const cv=document.createElement('canvas');cv.width=720;cv.height=340;const ratio=cv.width/cv.height,w=im.naturalWidth,h=im.naturalHeight;let sx,sy,sw,sh;
-if(own)[sx,sy,sw,sh]=cropRect(w,h,ratio,k);else{sh=h/3-4;sw=sh*ratio;sx=Math.min(w-sw,w*.59-sw/2);sy=c.pic*h/3+2}
-cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);const out=cv.toDataURL('image/jpeg',.8).split(',')[1];if(thumbs.size>12)thumbs.clear();thumbs.set(key,out);return out
+if(own)drawCrop(cv.getContext('2d'),cv.width,cv.height,im,k);else{sh=h/3-4;sw=sh*ratio;sx=Math.min(w-sw,w*.59-sw/2);sy=c.pic*h/3+2;cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height)}
+const out=cv.toDataURL('image/jpeg',.8).split(',')[1];if(thumbs.size>12)thumbs.clear();thumbs.set(key,out);return out
 }catch{return ''}
 }
 let syncTimer,lastSync='';
@@ -576,7 +599,7 @@ return '<div class="obs"><b>Zainstaluj nową aplikację na telefonie</b>Dodaje w
 function installApk(){show('Nowa aplikacja','<div class="empty">Pobieram…</div>');toDroid({type:'install',data:APK_URL.split('/').pop()}).then(ok=>{if(!ok)show('Nowa aplikacja','<div class="stack"><p class="note">Nie udało się pobrać pliku. Sprawdź internet albo pobierz go w przeglądarce.</p><a class="btn aslink" href="'+APK_URL+'">Pobierz w przeglądarce</a></div>');else dlg.close()})}
 /** Które auta z konta pokazywać na tym telefonie. */
 function carsSheet(after=false){
-const h=hidden();show(after?'Które auta wczytać?':'Auta na tym telefonie','<div class="stack"><p class="caption">Zaznacz auta, które chcesz mieć na tym telefonie. Pozostałe zostaną bezpiecznie na serwerze i możesz je dodać później w Garażu.</p><div>'+allCars.map(c=>'<label class="carpick"><input type="checkbox" data-car="'+c.id+'" '+(h.has(c.id)?'':'checked')+'><span class="thumb">'+photo(c)+'</span><span class="grow"><b>'+esc(c.name)+'</b><small>'+c.year+sep+loc(kmOf(c))+' km</small>'+(c.plate?plate(c):'')+'</span></label>').join('')+'</div><div class="error" id="error" role="alert"></div>'+btn('carsok',after?'Wczytaj zaznaczone':'Zapisz')+'</div>')
+const h=hidden();show(after?'Które auta wczytać?':'Auta na tym telefonie','<div class="stack"><p class="caption">Zaznacz auta, które chcesz mieć na tym telefonie. Pozostałe zostaną bezpiecznie na serwerze i możesz je dodać później w Garażu.</p><div>'+allCars.map(c=>'<label class="carpick"><input type="checkbox" data-car="'+c.id+'" '+(h.has(c.id)?'':'checked')+'><span class="thumb">'+photo(c)+'</span><span class="grow"><b>'+esc(c.name)+'</b><small>'+c.year+sep+loc(kmOf(c))+' km</small>'+(c.plate?plate(c):'')+'</span></label>').join('')+'</div><div class="error" id="error" role="alert"></div><div class="savebar">'+btn('carsok',after?'Wczytaj zaznaczone':'Zapisz')+'</div></div>')
 }
 const hidden=()=>{try{return new Set(JSON.parse(localGet('ukryte')||'[]'))}catch{return new Set()}};
 function applyCars(){const h=hidden(),v=allCars.filter(c=>!h.has(c.id)),cur=car()?.id;cars=v.length?v:allCars;const i=cars.findIndex(c=>c.id===(wanted||cur));idx=i>=0?i:Math.max(0,Math.min(idx,cars.length-1))}
@@ -716,6 +739,8 @@ case 'pick':select(x);dlg.close();navigate(page==='car'?'home':page==='rem'?'rem
 case 'photo':editCar(x||car().id,true);break;
 case 'editcar':editCar(x);break;
 case 'sample':draftPic=+x;sample();break;
+case 'zoom':draftCrop.z=Math.min(3,Math.max(.4,Math.round((draftCrop.z+x*.05)*100)/100));$('#crop input').value=draftCrop.z;sample();break;
+case 'fit':if(x==='center'){draftCrop.x=draftCrop.y=50}else{draftCrop.z=x==='whole'?Math.round(wholeZoom(ratioOf(draftPic))*100)/100:1;draftCrop.x=draftCrop.y=50;$('#crop input').value=draftCrop.z}sample();break;
 case 'upload':$('#upload').click();break;
 case 'mileage':mileageForm();break;
 case 'entry':entryForm(x);break;

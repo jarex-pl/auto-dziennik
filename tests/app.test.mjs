@@ -78,12 +78,14 @@ await step('wizyta z godziną, powiadomienie i wpis z terminu', async () => {
 });
 await step('własne zdjęcie auta', async () => {
   await a.tap('page:home'); await a.tap('photo'); await a.p.setInputFiles('#upload', 'www/garaz.png'); await a.p.waitForSelector('#crop:not([hidden])'); await a.ok();
-  await a.p.waitForSelector('.hero .own img'); assert.match(await a.p.getAttribute('.hero .own img', 'style'), /scale\(1\)/); assert.match(await a.p.getAttribute('.hero .own img', 'src'), /^data:image\/jpeg/); await a.shot('pulpit');
+  await a.p.waitForSelector('.hero .own .main'); assert.match(await a.p.getAttribute('.hero .own .main', 'style'), /--z:1;/); assert.match(await a.p.getAttribute('.hero .own .main', 'src'), /^data:image\/jpeg/); await a.shot('pulpit');
 });
 await step('kadr zdjęcia: przesuwanie i przybliżenie, stała ramka', async () => {
   const h1 = (await a.p.locator('.view').boundingBox()).height; await a.tap('photo'); await a.p.locator('#crop input').fill('1.8'); const b = await a.p.locator('.sample').boundingBox();
-  await a.p.mouse.move(b.x + 200, b.y + 70); await a.p.mouse.down(); await a.p.mouse.move(b.x + 120, b.y + 50, { steps: 5 }); await a.p.mouse.up(); const st = await a.p.getAttribute('.sample img', 'style'); assert.match(st, /scale\(1\.8\)/); assert.doesNotMatch(st, /object-position:50% 50%/); await a.ok();
-  await a.p.waitForFunction((s) => document.querySelector('.hero .own img')?.getAttribute('style') === s, st); assert.equal((await a.p.locator('.view').boundingBox()).height, h1);
+  await a.p.mouse.move(b.x + 200, b.y + 70); await a.p.mouse.down(); await a.p.mouse.move(b.x + 120, b.y + 50, { steps: 5 }); await a.p.mouse.up(); const st = await a.p.getAttribute('.sample .main', 'style'); assert.match(st, /--z:1\.8;/); assert.doesNotMatch(st, /--x:50;--y:50/); await a.ok();
+  await a.p.waitForFunction((s) => document.querySelector('.hero .own .main')?.getAttribute('style') === s, st); assert.equal((await a.p.locator('.view').boundingBox()).height, h1);
+  await a.tap('photo'); await a.tap('fit:whole'); await a.tap('zoom:-1'); const box = await a.p.locator('.sample').boundingBox(), img = await a.p.locator('.sample .main').boundingBox(); assert.ok(img.width < box.width && img.height <= box.height, JSON.stringify([img, box])); assert.equal(await a.p.locator('.sample .fill').count(), 1); await a.shot('kadr');
+  const bar = await a.p.locator('#dialog .savebar').boundingBox(); assert.ok(bar.y + bar.height <= 845, 'przycisk zapisu widoczny'); await a.ok(); await a.p.waitForSelector('.hero .own .fill', { state: 'attached' });
 });
 await step('wpis bez przebiegu, dzwonek i plan na przyszłość', async () => {
   await a.tap('entryask'); await a.tap('type:warn'); await a.set('title', 'Żarówka'); await a.set('cost', '20'); await a.p.click('.bellbtn'); await a.p.click('#dialog2 [data-d]:nth-child(3)'); await a.p.click('#dialog2 [type=submit]'); await a.see('7 dni i 1 dzień wcześniej', '.bellbtn'); await a.ok(); await a.see('Żarówka');
@@ -122,7 +124,7 @@ if (FULL) {
     await a.tap('page:car'); await a.car('share', 'Toyota Test'); await a.tapLike('invite:'); await a.see('Co udostępnić?', '#dialog'); await a.p.click('#dialog button[data-a$=":one"]');
     await a.p.waitForSelector('.qr svg'); code = (await a.text('.code')).replace(/[^A-Z0-9]/g, ''); assert.equal(code.length, 10); await a.shot('zaproszenie'); await a.tap('close');
     b = await phone('Marek', URL0 + '#dolacz-' + code); await b.see('Wspólne auto', '#dialog'); await b.ok(); await b.see('Jeszcze konto', '#dialog'); await signUp(b, 'Marek', mailB);
-    await b.see('Wspólne auto', '#dialog'); await b.ok(); await b.see('Toyota Test', '.hero'); await b.p.waitForSelector('.hero .own img');
+    await b.see('Wspólne auto', '#dialog'); await b.ok(); await b.see('Toyota Test', '.hero'); await b.p.waitForSelector('.hero .own .main');
     await b.tap('page:book'); await b.see('Mycie auta'); await b.see('Ola'); await b.tap('page:car'); assert.ok(!(await b.text()).includes('Auto z kopii'));
   });
   await step('zmiany na żywo w obie strony', async () => {

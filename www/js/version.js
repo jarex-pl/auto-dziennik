@@ -1,5 +1,10 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.5.0", date: "2026-12-28", changes: [
+    "Zdjęcia aut można oddalić i przybliżyć, a linie pomocnicze pomagają ustawić wszystkie auta w podobnej wielkości.",
+    "W Garażu nazwa i tablica są pod zdjęciem i nie zasłaniają auta.",
+    "Przyciski zapisu są zawsze widoczne na dole okna, a pasek z dzwonkiem na górze ekranu."
+  ] },
   { version: "1.4.0", date: "2026-12-28", changes: [
     "Garaż jest ekranem startowym: wszystkie auta w jednym miejscu, a te ze zbliżającym się terminem są podświetlone.",
     "Ekran „Auto” pokazuje dane tylko wybranego auta.",
