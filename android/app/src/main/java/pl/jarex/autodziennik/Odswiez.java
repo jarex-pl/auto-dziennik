@@ -13,14 +13,16 @@ import android.webkit.WebView;
 /** Co kilka godzin po cichu wczytuje dane, żeby widgety i powiadomienia znały też zmiany wprowadzone przez inne osoby. */
 public class Odswiez extends JobService {
     private static final int ID = 1;
+    private static final long EVERY = 6 * 3600_000L;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
 
     static void plan(Context c, boolean on) {
         JobScheduler s = c.getSystemService(JobScheduler.class);
         if (!on) { s.cancel(ID); return; }
-        if (s.getPendingJob(ID) != null) return;
-        s.schedule(new JobInfo.Builder(ID, new ComponentName(c, Odswiez.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(2 * 3600_000L).setPersisted(true).build());
+        JobInfo now = s.getPendingJob(ID);
+        if (now != null && now.getIntervalMillis() == EVERY) return;
+        s.schedule(new JobInfo.Builder(ID, new ComponentName(c, Odswiez.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(EVERY).setRequiresBatteryNotLow(true).setPersisted(true).build());
     }
 
     @Override
@@ -33,7 +35,7 @@ public class Odswiez extends JobService {
             web.loadUrl(Okno.HOME);
         } catch (Exception e) { return false; }
         // Strona sama przekazuje dane mostem; dajemy jej czas na pobranie nowości z serwera.
-        handler.postDelayed(() -> { close(); jobFinished(p, false); }, 40_000);
+        handler.postDelayed(() -> { close(); jobFinished(p, false); }, 30_000);
         return true;
     }
 

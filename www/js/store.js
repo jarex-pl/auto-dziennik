@@ -44,13 +44,22 @@ export function start(h) {
     handlers.auth(!!user);
     if (user) watchCars(user.uid);
   });
-  // Po uśpieniu telefonu odnawiamy połączenie, żeby od razu pokazać zmiany innych osób.
-  let hiddenAt = 0;
+  // Aplikacja w tle nie trzyma połączenia z serwerem: rozłącza się po minucie, gdy wszystko jest już wysłane.
+  // Po powrocie łączy się od nowa i od razu pokazuje zmiany innych osób.
+  let hiddenAt = 0, off = false, rest = 0;
+  const sleepNow = async () => {
+    if (!document.hidden || off || !auth.currentUser) return;
+    const sent = await synced();
+    if (!document.hidden || off) return;
+    if (!sent) { rest = setTimeout(sleepNow, 60000); return; }
+    off = true; fb.disableNetwork(db).catch(() => {});
+  };
   document.addEventListener('visibilitychange', async () => {
-    if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (hiddenAt && Date.now() - hiddenAt > 120000 && navigator.onLine && auth.currentUser) {
-      try { await fb.disableNetwork(db); } catch { /* brak połączenia */ } finally { fb.enableNetwork(db).catch(() => {}); }
-    }
+    clearTimeout(rest);
+    if (document.hidden) { hiddenAt = Date.now(); rest = setTimeout(sleepNow, 60000); return; }
+    const long = hiddenAt && Date.now() - hiddenAt > 120000 && navigator.onLine && auth.currentUser;
+    if (!off && long) try { await fb.disableNetwork(db); } catch { /* brak połączenia */ }
+    if (off || long) { off = false; fb.enableNetwork(db).catch(() => {}); }
   });
 }
 

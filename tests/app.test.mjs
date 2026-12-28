@@ -2,6 +2,7 @@
 import http from 'node:http';
 import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
 import { join, extname, normalize } from 'node:path';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -9,13 +10,20 @@ const FULL = process.env.BEZ_BAZY !== '1'; // BEZ_BAZY=1: sam interfejs, gdy emu
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const VER = JSON.parse(readFileSync('www/version.json', 'utf8')).version;
 let nextVersion = false;
+let served = [];
+const content = (p) => {
+  let body = readFileSync(join('www', p));
+  if (p === '/index.html') body = body.toString().replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080");
+  if (nextVersion && /(sw|js\/version)\.js$|version\.json$/.test(p)) body = body.toString().replaceAll(VER, '9.9.9');
+  // Odciski w sw.js muszą pasować do plików zmienionych na potrzeby testu.
+  if (p === '/sw.js') for (const [k, f] of [['./', '/index.html'], ['js/version.js', '/js/version.js']]) body = body.toString().replace(new RegExp('"' + k.replaceAll('.', '\\.') + '": "[^"]+"'), () => `"${k}": "sha256-${createHash('sha256').update(content(f)).digest('base64')}"`);
+  return body;
+};
 http.createServer((q, s) => {
   let p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (p.endsWith('/')) p += 'index.html';
   const f = join('www', p);
   if (!existsSync(f) || !statSync(f).isFile()) { s.writeHead(404).end(); return; }
-  let body = readFileSync(f);
-  if (p === '/index.html') body = body.toString().replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080");
-  if (nextVersion && /(sw|js\/version)\.js$|version\.json$/.test(p)) body = body.toString().replaceAll(VER, '9.9.9');
+  const body = content(p); served.push(p);
   s.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream', 'cache-control': 'max-age=600' }).end(body);
 }).listen(5000, '127.0.0.1');
 
@@ -78,7 +86,7 @@ await step('wizyta z godziną, powiadomienie i wpis z terminu', async () => {
 });
 await step('własne zdjęcie auta', async () => {
   await a.tap('page:home'); await a.tap('photo'); await a.p.setInputFiles('#upload', 'www/garaz.png'); await a.p.waitForSelector('#crop:not([hidden])'); await a.ok();
-  await a.p.waitForSelector('.hero .own .main'); assert.match(await a.p.getAttribute('.hero .own .main', 'style'), /--z:1;/); assert.match(await a.p.getAttribute('.hero .own .main', 'src'), /^data:image\/jpeg/); await a.shot('pulpit');
+  await a.p.waitForSelector('.hero .own .main'); assert.match(await a.p.getAttribute('.hero .own .main', 'style'), /--z:1;/); assert.match(await a.p.getAttribute('.hero .own .main', 'src'), /^blob:/); await a.shot('pulpit');
 });
 await step('kadr zdjęcia: przesuwanie i przybliżenie, stała ramka', async () => {
   const h1 = (await a.p.locator('.view').boundingBox()).height; await a.tap('photo'); await a.p.locator('#crop input').fill('1.8'); const b = await a.p.locator('.sample').boundingBox();
@@ -161,6 +169,45 @@ await step('aplikacja na Androida: dane widgetów, powiadomienia, otwieranie', a
   await d.p.evaluate((k) => window.autoOpen({ go: 'add', car: k, id: '' }), c.id); await d.see('Dodaj wpis', '#dialogTitle'); await d.p.evaluate(() => window.autoBack());
   await d.tap('account'); await d.see('Widgety na ekranie', '#dialog'); await d.tap('notify'); await d.see('Powiadomienia są włączone', '#dialog'); await d.tap('close');
 });
+await step('co to jest: zdjęcie, zaznaczenie, odpowiedź, zapis i błędy', async () => {
+  const s = await phone('Skan'), sent = []; let mode = 'zly';
+  await s.ctx.route('https://generativelanguage.googleapis.com/**', async (r) => {
+    const q = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json = (status, body) => r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    sent.push({ url: q.url(), key: q.headers()['x-goog-api-key'], body: q.postDataJSON() });
+    if (mode === 'zly') return json(400, { error: { message: 'API key not valid. Please pass a valid API key.' } });
+    if (q.method() === 'GET') return json(200, { name: 'models/x' });
+    if (mode === 'limit') return json(429, { error: { message: 'Quota exceeded' } });
+    if (mode === 'wycofany' && q.url().includes('3.8')) return json(404, { error: { message: 'not found' } });
+    if (mode === 'wolno') return; // odpowiedź nigdy nie przychodzi
+    return json(200, { candidates: [{ content: { parts: [{ text: 'myślę', thought: true }, { text: '```json\n' + JSON.stringify({ nazwa: 'Kontrolka ciśnienia oleju', co_to: 'Ostrzega o zbyt niskim ciśnieniu <b>oleju</b>.', pilnosc: 'stop', jazda: 'Nie jedź dalej.', przyczyny: ['Niski poziom oleju: ubytek', { nazwa: 'Czujnik', opis: 'uszkodzony' }], co_zrobic: ['Wyłącz silnik'], dla_tego_modelu: 'W tym silniku sprawdź czujnik.', pewnosc: 'wysoka', lepsze_zdjecie: '' }) + '\n```' }] } }] });
+  });
+  await signUp(s, 'Skan', `skan${stamp}@example.com`); await s.see('Twój garaż jest pusty');
+  await s.tap('editcar'); await s.set('name', 'Auto Skan'); await s.set('engine', '3.0 TDI'); await s.set('km', '1000'); await s.set('plate', 'QS 22222'); await s.ok(); await s.see('Auto Skan', '.hero');
+  await s.tapLike('scan:'); await s.see('Zrób zdjęcie', '#dialog'); assert.equal(await s.p.getAttribute('#shot', 'capture'), 'environment');
+  await s.p.setInputFiles('#gallery', 'tools/probka.jpg'); await s.see('Zaznacz, o co pytasz', '#dialogTitle'); await s.p.waitForFunction(() => document.querySelector('.scanpic img').naturalWidth > 0);
+  const box = await s.p.locator('.scanpic').boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y];
+  await s.p.mouse.click(...at(.5, .5)); assert.equal(await s.p.locator('.scanpic ellipse').count(), 1);
+  await s.p.mouse.move(...at(.2, .3)); await s.p.mouse.down(); await s.p.mouse.move(...at(.5, .6), { steps: 6 }); await s.p.mouse.up();
+  const el = await s.p.locator('.scanpic ellipse').evaluate((e) => ['cx', 'cy', 'rx', 'ry'].map((k) => Math.round(+e.getAttribute(k)))); assert.ok(Math.abs(el[0] - 35) < 2 && Math.abs(el[1] - 45) < 2 && Math.abs(el[2] - 15) < 2, String(el));
+  await s.set('uwagi', 'świeci po odpaleniu'); await s.shot('skan-zaznacz'); assert.equal(sent.length, 0);
+  await s.tap('check'); await s.see('Rozpoznawanie ze zdjęcia', '#dialogTitle'); await s.set('klucz', 'krotki'); await s.ok(); await s.see('nie wygląda na klucz', '#dialog'); await s.set('klucz', 'TEST-klucz-1234567890-abcdef'); await s.shot('skan-klucz'); await s.ok(); await s.see('Google odrzucił ten klucz', '#dialog');
+  mode = 'ok'; await s.ok(); await s.see('Zaznacz, o co pytasz', '#dialogTitle'); assert.equal(await s.p.inputValue('#dialog [name=uwagi]'), 'świeci po odpaleniu'); assert.equal(await s.p.locator('.scanpic ellipse').count(), 1);
+  mode = 'limit'; await s.tap('check'); await s.see('Limit zapytań', '#dialog'); mode = 'wolno'; await s.tap('check'); await s.see('Sprawdzam', '#dialogTitle'); await s.tap('stop'); await s.see('Zaznacz, o co pytasz', '#dialogTitle');
+  mode = 'wycofany'; sent.length = 0; await s.tap('check'); await s.see('Kontrolka ciśnienia oleju', '#dialogTitle'); await s.see('<b>oleju</b>', '#dialog'); await s.see('Zatrzymaj się', '#dialog'); await s.see('Czujnik: uszkodzony', '#dialog'); await s.shot('skan-wynik');
+  assert.equal(sent.length, 2); const parts = sent[1].body.contents[0].parts; assert.equal(parts.length, 3); assert.match(parts[0].text, /Auto Skan/); assert.match(parts[0].text, /3\.0 TDI/); assert.ok(!/22222/.test(parts[0].text)); const kb = JSON.stringify(sent[1].body).length / 1024; assert.ok(kb < 900, 'zapytanie ' + kb + ' KB'); console.log('     zapytanie: ' + Math.round(kb) + ' KB');
+  await s.tap('keep'); await s.see('Dodaj wpis', '#dialogTitle'); assert.equal(await s.p.inputValue('#dialog [name=title]'), 'Kontrolka ciśnienia oleju'); await s.ok(); await s.see('Kontrolka ciśnienia oleju');
+  await s.tap('account'); await s.see('Włączone na tym urządzeniu', '#dialog'); await s.tap('aikey'); await s.tap('forget'); await s.closed(); assert.equal(await s.p.evaluate(() => localStorage.getItem('autodziennik.ai')), null);
+});
+await step('co to jest: aparat i wysyłka do innej aplikacji na Androidzie', async () => {
+  for (const [v, camera] of [[3, 0], [4, 1]]) {
+    const d = await phone('Skan' + v, URL0, v); await signUp(d, 'Skan', `skan${v}${stamp}@example.com`); await d.see('Twój garaż jest pusty'); await d.tap('editcar'); await d.set('name', 'Auto ' + v); await d.set('km', '1000'); await d.ok(); await d.see('Auto ' + v, '.hero');
+    await d.tapLike('scan:'); await d.see('Wybierz z galerii', '#dialog'); assert.equal(await d.p.locator('#dialog [data-a=shot]').count(), camera);
+    await d.p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await d.p.waitForTimeout(100);
+    await d.p.setInputFiles('#gallery', 'tools/probka.jpg'); await d.see('Zaznacz, o co pytasz', '#dialogTitle'); await d.tap('other');
+    await d.p.waitForFunction(() => window.wyslane.some((m) => m.type === 'share')); const m = await d.p.evaluate(() => window.wyslane.find((x) => x.type === 'share')); assert.equal(m.mime, 'image/jpeg'); assert.match(m.text, /Auto/); assert.ok(m.data.length > 5000); await d.ctx.close(); phones.splice(phones.indexOf(d), 1);
+  }
+});
 await step('kilka aut: Garaż z podświetleniem, Auto tylko z jednym autem, dzwonek ze wszystkimi', async () => {
   const k = await phone('Kilka'); await signUp(k, 'Kilka', `kilka${stamp}@example.com`); await k.see('Twój garaż jest pusty');
   for (const [i, n] of ['Pierwsze', 'Drugie', 'Trzecie'].entries()) { if (i) { await k.tap('page:car'); } await k.tap('editcar'); await k.set('name', n); await k.set('km', '100'); await k.ok(); await k.see(n, '.hero'); if (i < 2) { await k.tap('page:rem'); await k.tap('remindask'); await k.p.selectOption('#dialog [name=kind]', { label: 'Badanie techniczne' }); await k.set('date', plus(i ? 3 : 9)); await k.ok(); await k.see('Badanie'); } }
@@ -172,7 +219,7 @@ await step('kilka aut: Garaż z podświetleniem, Auto tylko z jednym autem, dzwo
 });
 await step('aktualizacja bez utraty danych', async () => {
   await a.tap('account'); await a.tap('checkupdate'); await a.see('Masz najnowszą wersję', '#dialog'); await a.shot('najnowsza'); await a.tap('close');
-  nextVersion = true; await a.tap('account'); await a.tap('checkupdate'); await a.see('Jest nowa wersja', '#dialog'); await Promise.all([a.p.waitForEvent('load'), a.tap('update')]);
+  nextVersion = true; served = []; await a.tap('account'); await a.tap('checkupdate'); await a.see('Jest nowa wersja', '#dialog'); assert.ok(served.includes('/js/version.js') && !served.some((f) => /garaz|firebase|jspdf|app\.js/.test(f)), 'pobrano: ' + served); await Promise.all([a.p.waitForEvent('load'), a.tap('update')]);
   await a.see('Toyota Test'); await a.tap('account'); await a.see('Wersja 9.9.9', '#dialog'); await a.tap('close');
 });
 await step('wylogowanie, złe hasło, ponowne wczytanie danych', async () => {

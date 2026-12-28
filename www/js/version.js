@@ -1,5 +1,11 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.6.0", date: "2026-12-28", changes: [
+    "Nowe „Co to jest?”: zrób zdjęcie kontrolki lub części, zaznacz ją palcem i sprawdź, co oznacza w Twoim modelu auta, jakie są przyczyny i czy można jechać.",
+    "Wynik zapiszesz jednym dotknięciem w historii auta. Bez klucza Google możesz wysłać zdjęcie z gotowym pytaniem do innej aplikacji.",
+    "Aplikacja w tle rozłącza się z serwerem, a aktualizacja pobiera tylko zmienione pliki.",
+    "Własne zdjęcia aut mniej obciążają telefon."
+  ] },
   { version: "1.5.1", date: "2026-12-28", changes: [
     "W terminach i powiadomieniach numer rejestracyjny jest w drugim wierszu, pod nazwą auta.",
     "W Kosztach i Historii widać pełną nazwę auta, a tablica jest pod nią.",

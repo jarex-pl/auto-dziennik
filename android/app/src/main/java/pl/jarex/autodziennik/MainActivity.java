@@ -40,17 +40,19 @@ import org.json.JSONObject;
 /** Okno aplikacji. Ekrany pochodzą ze strony i aktualizują się same; tu są tylko funkcje telefonu: pliki, wysyłanie, schowek. */
 public class MainActivity extends Activity {
     private static final String HOME = Okno.HOME;
-    private static final int PICK = 7;
+    private static final int PICK = 7, SHOT = 8;
     static boolean visible;
     private JSONObject route;
     private WebView web;
     private ValueCallback<Uri[]> picking;
+    private Uri shot;
     private boolean failed;
     private ConnectivityManager.NetworkCallback watch;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state == null) clean(photos());
         web = Okno.create(this, this::handle);
         remember(getIntent());
         FrameLayout root = new FrameLayout(this);
@@ -72,6 +74,13 @@ public class MainActivity extends Activity {
             @Override public void onAvailable(Network n) { web.postDelayed(MainActivity.this::retry, 1500); }
         };
         try { getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(watch); } catch (Exception e) { watch = null; }
+    }
+
+    /** Zdjęcie z aparatu leży w pamięci podręcznej tylko do następnego zdjęcia albo uruchomienia aplikacji. */
+    private File photos() { return new File(getCacheDir(), "aparat"); }
+    private static void clean(File dir) {
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) f.delete();
     }
 
     private void retry() {
@@ -128,13 +137,13 @@ public class MainActivity extends Activity {
         }
         if (type.equals("save") || type.equals("share")) {
             File dir = new File(getCacheDir(), "wysylka");
-            File[] old = dir.listFiles();
-            if (old != null) for (File f : old) f.delete();
+            clean(dir);
             dir.mkdirs();
             File f = new File(dir, name);
             try (FileOutputStream o = new FileOutputStream(f)) { o.write(data); }
             Uri u = FileProvider.getUriForFile(this, "pl.jarex.autodziennik.pliki", f);
             Intent send = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (m.has("text")) send.putExtra(Intent.EXTRA_TEXT, m.getString("text"));
             send.setClipData(ClipData.newRawUri(name, u));
             Intent chooser = Intent.createChooser(send, name);
             if (mime.equals("application/pdf"))
@@ -220,15 +229,35 @@ public class MainActivity extends Activity {
             if (picking != null) picking.onReceiveValue(null);
             picking = cb;
             boolean image = p.getAcceptTypes().length > 0 && p.getAcceptTypes()[0].startsWith("image");
+            if (image && p.isCaptureEnabled() && shoot()) return true;
             Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(image ? "image/*" : "*/*");
             try { startActivityForResult(i, PICK); } catch (Exception e) { picking = null; return false; }
             return true;
         }
     }
 
+    /** Otwiera systemowy aparat. Aplikacja nie potrzebuje do tego własnego uprawnienia. */
+    private boolean shoot() {
+        try {
+            File dir = photos();
+            clean(dir);
+            dir.mkdirs();
+            shot = FileProvider.getUriForFile(this, "pl.jarex.autodziennik.pliki", new File(dir, "zdjecie-" + System.currentTimeMillis() + ".jpg"));
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, shot).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(ClipData.newRawUri("", shot));
+            startActivityForResult(i, SHOT);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == SHOT && picking != null) {
+            File[] made = photos().listFiles();
+            picking.onReceiveValue(result == RESULT_OK && made != null && made.length > 0 && made[0].length() > 0 ? new Uri[] { shot } : null);
+            picking = null;
+        }
         if (code != PICK || picking == null) return;
         picking.onReceiveValue(result == RESULT_OK && data != null && data.getData() != null ? new Uri[] { data.getData() } : null);
         picking = null;

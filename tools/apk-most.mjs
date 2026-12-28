@@ -16,7 +16,16 @@ out.nieznane = await send({ id: 'c', type: 'inne' });
 out.wsteczZOknem = await js("document.querySelector('[data-a=login]').click(),String([document.querySelector('#dialog').open,autoBack(),document.querySelector('#dialog').open])");
 await js("(()=>{const i=document.createElement('input');i.type='file';i.accept='image/jpeg,image/png';document.body.append(i);i.click()})()"); await wait(4000);
 out.oknoWyboru = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity|ResumedActivity/.test(l))?.trim(); sh('shell input keyevent 4'); await wait(1500);
-out.wyslij = await send({ id: 'd', type: 'share', name: 'Raport-test.pdf', mime: 'application/pdf', data: 'JVBERi0xLjQ=' }); await wait(2500);
+await js("(()=>{const i=document.createElement('input');i.id='aparat';i.type='file';i.accept='image/*';i.setAttribute('capture','environment');document.body.append(i);i.click()})()"); await wait(7000);
+out.aparat = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity/.test(l))?.trim();
+const press = (re) => { sh('shell uiautomator dump /sdcard/c.xml'); const m = [...sh('shell cat /sdcard/c.xml').matchAll(/<node [^>]*>/g)].map((k) => k[0]).find((k) => re.test(k)), b = m && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m); if (b) sh(`shell input tap ${(+b[1] + +b[3]) / 2} ${(+b[2] + +b[4]) / 2}`); return !!b; };
+for (let i = 0; i < 3 && press(/text="(NEXT|Next|While using the app|WHILE USING THE APP|Deny|Don.t allow|OK)"/); i++) await wait(2500);
+sh('shell screencap -p /sdcard/w5.png'); sh('pull /sdcard/w5.png out/10-aparat.png');
+out.migawka = press(/content-desc="(Shutter|Take photo|Shutter button)"|shutter_button/i); await wait(6000); out.zatwierdz = press(/content-desc="Done"|done_button|text="OK"/i); await wait(5000);
+out.zdjecie = await js("(()=>{const f=document.querySelector('#aparat').files[0];return f?f.name+' '+f.type+' '+f.size:'brak'})()");
+out.zdjecieDekodowane = await js("(async()=>{const f=document.querySelector('#aparat').files[0];if(!f)return 'brak';const i=new Image();i.src=URL.createObjectURL(f);await i.decode();return i.naturalWidth+'x'+i.naturalHeight})()");
+if (/camera/i.test(sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity/.test(l)) || '')) { sh('shell input keyevent 4'); await wait(1500); }
+out.wyslij = await send({ id: 'd', type: 'share', name: 'Raport-test.pdf', mime: 'application/pdf', data: 'JVBERi0xLjQ=', text: 'Pytanie próbne' }); await wait(2500);
 out.oknoWysylania = sh('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity|ResumedActivity/.test(l))?.trim();
 sh('shell input keyevent 4'); await wait(1500);
 // dane przykładowe: widgety i powiadomienia
