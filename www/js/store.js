@@ -17,7 +17,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const online = (promise, ms = 12000) => Promise.race([promise, sleep(ms).then(() => { throw Object.assign(new Error('offline'), { code: 'offline' }); })]);
 
 const app = fb.initializeApp(firebaseConfig);
+// Firebase przy starcie potwierdza logowanie przez internet i dopiero potem pokazuje dane. Przy słabym zasięgu trwa to wiele sekund,
+// więc czekamy najwyżej chwilę, a potem działamy na zapisanym logowaniu. Dostępu do danych i tak pilnuje serwer.
+const realFetch = window.fetch;
+window.fetch = (url, options) => /^https?:\/\/[^/]*(\/identitytoolkit\.googleapis\.com|identitytoolkit\.googleapis\.com|\/securetoken\.googleapis\.com|securetoken\.googleapis\.com)\/v1\/(accounts:lookup|token)/.test(String(url))
+  ? Promise.race([realFetch(url, options), new Promise((_, no) => setTimeout(() => no(new TypeError('wolna sieć')), 700))]) : realFetch(url, options);
 const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
+auth.authStateReady().finally(() => { window.fetch = realFetch; });
 const settings = { experimentalAutoDetectLongPolling: true };
 let db;
 try { db = fb.initializeFirestore(app, { ...settings, localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) }); }

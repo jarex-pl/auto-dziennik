@@ -1,5 +1,5 @@
 // Plik tworzony przez `npm run build`. Nie edytuj ręcznie.
-const CACHE = 'autodziennik-1.6.1-cd704518df';
+const CACHE = 'autodziennik-1.6.2-68a809d346';
 // Plik i jego odcisk. Przy aktualizacji pobierają się tylko pliki, które naprawdę się zmieniły.
 const HASHES = {
  "./": "sha256-W6jknm91sIBx2gyfEzCR2Q0gQ68unK2nqXAIpcAnIv0=",
@@ -11,20 +11,20 @@ const HASHES = {
  "icons/icon-512.png": "sha256-EGweRYCVE5s267ptXDzyPI0Iuy+hkmuox2OWn13F5ME=",
  "icons/icon.svg": "sha256-1H23PsCqB+zcc+FT5ZPiTVswPl2I3gYD4daeDkk9HHg=",
  "icons/maskable-512.png": "sha256-EU7BXJxONLGDVRH9mKngeysd/dPXuWGNLTViKR7bvZY=",
- "js/app.js": "sha256-u34LVkr4+e58ilxBEcTmZQCEGciiUjNDzo71R9egIOs=",
+ "js/app.js": "sha256-dZJAeQKUbrTGrGEJcEhZd4agt7W8T5FMJ1g2sQEm4VY=",
  "js/backup.js": "sha256-beStDq5p6GWQ/uGV8c/5/dPW72A9W/yFoNBG8P+QU6g=",
- "js/config.js": "sha256-GHhwMR20d6OiXnP1rBMCHmK76cD+7X81WQ0S7vo+bKc=",
- "js/scan.js": "sha256-C/gmjmGFdpo1n8RD9UVkrJ+wiq2u3mYFK3RqSRw3jiY=",
- "js/store.js": "sha256-HYvLDWSTgw7j3285wSMjFSpCnN977HSqvp6fHjpQuME=",
+ "js/config.js": "sha256-e/UM14SxzT8IJPvhE1cKA7SIui5HY/Yw/6B96Qqk+9o=",
+ "js/scan.js": "sha256-MOexObNkWuN01LQefQKcYXuzb/rfoRJuiHUYB+f5UQw=",
+ "js/store.js": "sha256-89jpJMF9H39/J2y3PeX0u1U/K9l/CtLKWVdC/mJXDy4=",
  "js/updates.js": "sha256-afG0TdJreWvQ6RCH0Hm1RKSeUJWISS1WfgZfTfx1jAw=",
- "js/version.js": "sha256-lBd2ehaeszwlefRrwUNFGlo4Ckf8piL9ghwFML4J//k=",
+ "js/version.js": "sha256-ree54GfHTIPILgl1bquaROLryjDFRC+lyg8ldrwakmk=",
  "lib/autotable.min.js": "sha256-g92OWuKUNr09PvT0qRUSWzlRJkmUwl3gNZ0/vRBavhU=",
  "lib/fonts.js": "sha256-6sgoHlARHLeoUdaVdxN9KbPlKwKikVDzqO80larQ5qQ=",
  "lib/jspdf.umd.min.js": "sha256-5lUfzcMvCdaFOyxRJtGNAdlEfg2mGKQaEevu4PbCDVQ=",
  "lib/qr.js": "sha256-eeyG+ChWAFsciHkFz8z8++w4Icphx/1alS+qX3ePeRw=",
  "lib/report.js": "sha256-E7PdggslQoihlCdZEhf/wYschTpLzvZics10JJmEdko=",
  "manifest.webmanifest": "sha256-Yh0kSOTJY9BVWVvPw/FyiUmmI2ZtKUmNbWKzUOBbkyM=",
- "styles.css": "sha256-ZDKky7zFeHihv+PZ7O/qJ+K5HfLy7hSi/IwtmY6jgWo=",
+ "styles.css": "sha256-LeUoLvlpsHf0+D59d6qsa4ClwHmFqFpmANM+X3iDvYs=",
  "vendor/firebase.js": "sha256-ezR2TyFM/BSvIaWoI7f3Ld8ltUSHBtbHFN2er/7Mi50="
 };
 const FILES = Object.keys(HASHES), LIST = './__spis';

@@ -1,5 +1,11 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.6.2", date: "2026-12-28", changes: [
+    "Rozpoznawanie ze zdjęcia najpierw pyta najszybszy model Google, a gdy ten zwleka, od razu kolejne.",
+    "Nazwa kontrolki lub części pojawia się na ekranie, zanim powstanie cała odpowiedź.",
+    "Aplikacja startuje bez czekania na słaby internet, a okna otwierają się szybciej.",
+    "Czytelniejsze numery: osobno wersja aplikacji i numer instalki."
+  ] },
   { version: "1.6.1", date: "2026-12-28", changes: [
     "Kółko na zdjęciu można przesuwać palcem, powiększać i zmniejszać.",
     "Przed pytaniem wybierasz, gdzie je zadać: bez opłat w ChatGPT, Gemini, Copilot lub Google albo od razu w AutoDzienniku.",

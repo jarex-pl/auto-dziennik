@@ -1,8 +1,10 @@
 // „Co to jest?”: zdjęcie, zaznaczenie palcem i odpowiedź dla konkretnego auta.
 // Ten plik wczytuje się dopiero po otwarciu tej funkcji, a z internetem łączy się wyłącznie po naciśnięciu „Sprawdź”.
 const HOST = 'https://generativelanguage.googleapis.com/v1beta/models/';
-// Gdy Google wycofa model, aplikacja sama przechodzi do następnego z listy.
-const MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
+// Najpierw najszybszy model. Następny dołącza, gdy poprzedni odmówi albo zwleka; wygrywa pierwsza gotowa odpowiedź.
+// (Gemini 3.8 Flash na darmowym planie bywa bardzo wolny, więc jest ostatni).
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
+const NEXT_AFTER = 7000, GIVE_UP = 50000;
 const LEVEL = {
   stop: ['Zatrzymaj się', '#ff8b89'],
   serwis: ['Jedź ostrożnie do warsztatu', '#ffc177'],
@@ -15,8 +17,8 @@ const ERRORS = {
   billing: 'Google nie przyjął pytania bez płatności. Zadaj je za darmo w innej aplikacji albo włącz płatności w Google.',
   limit: 'Limit zapytań w Google został wyczerpany. Zadaj pytanie w innej aplikacji albo spróbuj później.',
   offline: 'Brak połączenia z internetem. Spróbuj ponownie.',
-  time: 'Odpowiedź trwa zbyt długo. Spróbuj ponownie.',
-  busy: 'Usługa Google jest teraz przeciążona. Spróbuj za chwilę.',
+  time: 'Google nie odpowiedział w 50 sekund. Darmowy plan bywa przeciążony. Spróbuj ponownie albo zadaj pytanie w innej aplikacji.',
+  busy: 'Google odrzucił pytanie, bo jest teraz przeciążony. Spróbuj za chwilę albo zadaj pytanie w innej aplikacji.',
   empty: 'Nie udało się odczytać odpowiedzi. Spróbuj ponownie albo zrób wyraźniejsze zdjęcie.'
 };
 // Aplikacje, do których można przenieść pytanie: nazwa, opis, strona, nazwa pakietu na Androidzie.
@@ -28,20 +30,35 @@ const APPS = {
 };
 const fail = (code, detail = '') => Object.assign(new Error(code), { code, detail });
 
-async function call(key, model, body, signal) {
+async function call(key, model, body, signal, onText) {
   let r;
   try {
-    r = await fetch(HOST + model + (body ? ':generateContent' : ''), { method: body ? 'POST' : 'GET', headers: { 'x-goog-api-key': key, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal, credentials: 'omit', referrerPolicy: 'strict-origin' });
+    r = await fetch(HOST + model + (body ? ':streamGenerateContent?alt=sse' : ''), { method: body ? 'POST' : 'GET', headers: { 'x-goog-api-key': key, ...(body ? { 'content-type': 'application/json' } : {}) }, body, signal, credentials: 'omit', referrerPolicy: 'strict-origin' });
   } catch (e) { throw e.name === 'AbortError' ? e : fail('offline'); }
-  const j = await r.json().catch(() => ({}));
-  if (r.ok) return j;
-  const text = String((j.error || j[0]?.error)?.message || '');
-  if (r.status === 404) throw fail('model', text);
-  if (r.status === 402 || /billing|credit|location is not supported/i.test(text)) throw fail('billing', text);
-  if (r.status === 429) throw fail('limit', text);
-  if (r.status === 401 || r.status === 403 || /api.?key/i.test(text)) throw fail('key', text);
-  if (r.status >= 500) throw fail('busy', text);
-  throw fail('bad', text);
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({})), text = String((j.error || j[0]?.error)?.message || ''), where = model.replace('gemini-', '') + ': ' + r.status;
+    if (r.status === 404) throw fail('model', where);
+    if (r.status === 402 || /billing|credit|location is not supported/i.test(text)) throw fail('billing', where);
+    if (r.status === 429) throw fail('limit', where);
+    if (r.status === 401 || r.status === 403 || /api.?key/i.test(text)) throw fail('key', where);
+    if (r.status >= 500) throw fail('busy', where);
+    throw fail('bad', where + ' ' + text.slice(0, 120));
+  }
+  if (!body) return true;
+  // Odpowiedź przychodzi po kawałku, więc nazwę elementu widać, zanim powstanie całość.
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '', out = '';
+  const line = (l) => {
+    if (!l.startsWith('data:')) return;
+    let j; try { j = JSON.parse(l.slice(5)); } catch { return; }
+    for (const p of j.candidates?.[0]?.content?.parts || []) if (!p.thought && p.text) out += p.text;
+  };
+  for (;;) {
+    let x; try { x = await reader.read(); } catch (e) { throw e.name === 'AbortError' ? e : fail('offline'); }
+    if (x.done) break;
+    const parts = (rest + x.value).split(/\r?\n/); rest = parts.pop(); parts.forEach(line); onText(out);
+  }
+  line(rest); return out;
 }
 /** Sprawdza klucz bez wysyłania zdjęcia i bez kosztów. */
 export async function checkKey(key) {
@@ -49,17 +66,40 @@ export async function checkKey(key) {
   for (const m of MODELS) try { await call(key, m); return true; } catch (e) { last = e; if (e.code !== 'model' && e.code !== 'busy') throw e; }
   throw last;
 }
-async function ask(key, prompt, images, signal) {
+/** Pyta modele jeden po drugim z krótkim odstępem i zwraca pierwszą pełną odpowiedź. Pozostałe pytania od razu przerywa. */
+function ask(key, prompt, images, signal, onPart) {
   const contents = [{ role: 'user', parts: [{ text: prompt }, ...images.map((data) => ({ inlineData: { mimeType: 'image/jpeg', data } }))] }];
-  let last;
-  for (const m of MODELS) for (const generationConfig of [{ responseMimeType: 'application/json', maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: 'low' } }, null]) try {
-    const j = await call(key, m, { contents, ...(generationConfig ? { generationConfig } : {}) }, signal);
-    return read(j);
-  } catch (e) { last = e; if (e.code === 'bad' && generationConfig) continue; if (e.code === 'model' || e.code === 'busy' || e.code === 'limit') break; throw e; }
-  throw last;
+  const full = JSON.stringify({ contents, generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } }), plain = JSON.stringify({ contents });
+  return new Promise((ok, no) => {
+    const all = new AbortController(), errors = []; let next = 0, running = 0, timer = 0, over = false, leader = null;
+    const end = (f, v) => { if (over) return; over = true; clearTimeout(timer); all.abort(); f(v); };
+    signal.addEventListener('abort', () => end(no, new DOMException('stop', 'AbortError')));
+    const start = async () => {
+      clearTimeout(timer); if (over) return;
+      if (next >= MODELS.length) { if (!running) end(no, worst(errors)); return; }
+      const m = MODELS[next++]; running++;
+      timer = setTimeout(() => { if (!leader && running < 3) start(); }, NEXT_AFTER);
+      const part = (t) => { if (leader && leader !== m) return; const p = partial(t); if (p.name) { leader = m; if (!over) onPart(p); } };
+      try {
+        let t; try { t = await call(key, m, full, all.signal, part); } catch (e) { if (e.code !== 'bad') throw e; t = await call(key, m, plain, all.signal, part); }
+        return end(ok, read(t));
+      } catch (e) {
+        running--; if (over || e.name === 'AbortError') return;
+        if (leader === m) leader = null;
+        errors.push(e); if (e.code === 'key' || e.code === 'billing') return end(no, e);
+        start();
+      }
+    };
+    start();
+  });
 }
-function read(j) {
-  const text = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+const worst = (l) => { const e = ['offline', 'busy', 'limit', 'empty'].map((c) => l.find((x) => x.code === c)).find(Boolean) || l[0]; return fail(e.code, l.map((x) => x.detail).filter(Boolean).join(', ')); };
+/** Gotowe już pola z niedokończonej odpowiedzi. */
+function partial(t) {
+  const f = (k) => { const m = new RegExp('"' + k + '"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")').exec(t); try { return m ? JSON.parse(m[1]).slice(0, 700) : ''; } catch { return ''; } };
+  return { name: f('nazwa'), what: f('co_to') };
+}
+function read(text) {
   let a;
   try { a = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch { throw fail('empty'); }
   const s = (v, n = 700) => (typeof v === 'string' ? v.trim().slice(0, n) : ''), list = (v) => (Array.isArray(v) ? v : []).map((x) => s(typeof x === 'string' ? x : x && [x.nazwa, x.opis].filter(Boolean).join(': '), 400)).filter(Boolean).slice(0, 8);
@@ -79,7 +119,7 @@ ZASADY:
 - Jeśli zdjęcie pokazuje inne auto niż podane, napisz o tym w dla_tego_modelu.
 - Jeśli to kontrolka, uwzględnij jej kolor oraz to, czy po włączeniu zapłonu świeci się normalnie.
 - Przy ryzyku dla ludzi lub silnika (ciśnienie oleju, hamulce, temperatura, poduszki, paliwo, wysokie napięcie) wybierz ostrożniejszą ocenę.
-- Pisz po polsku, prosto i krótko.
+- Pisz po polsku, prosto i krótko: najwyżej 4 przyczyny i 4 kroki, każdy w jednym zdaniu.
 Zwróć wyłącznie JSON:
 {"nazwa":"nazwa elementu lub kontrolki","co_to":"co to jest i do czego służy, 1-3 zdania","pilnosc":"stop | serwis | uwaga | info","jazda":"czy można jechać dalej, 1-2 zdania","przyczyny":["przyczyna: krótkie wyjaśnienie"],"co_zrobic":["krok"],"dla_tego_modelu":"co jest szczególne w tym modelu i silniku albo czego nie da się ustalić","pewnosc":"wysoka | srednia | niska","lepsze_zdjecie":"jak zrobić lepsze zdjęcie, albo pusty tekst"}`;
 }
@@ -164,13 +204,13 @@ export function openScan(ui, car) {
   }
 
   /** Przed każdym pytaniem użytkownik sam wybiera: za darmo w innej aplikacji albo od razu tutaj, z kluczem Google. */
-  function choose(message = '') {
+  function choose(message = '', detail = '') {
     const key = ui.getKey();
-    show('Gdzie zadać pytanie?', '<div class="stack keep">' + (message ? '<div class="error" id="error" role="alert">' + esc(message) + '</div>' : '<div id="error" hidden></div>') +
+    show('Gdzie zadać pytanie?', '<div class="stack keep">' + (message ? '<div class="error" id="error" role="alert">' + esc(message) + (detail ? '<small>Odpowiedzi Google: ' + esc(detail.slice(0, 200)) + '</small>' : '') + '</div>' + (key ? btn('retry', 'Spróbuj ponownie tutaj') : '') : '<div id="error" hidden></div>') +
       '<div><h3>Bez opłat, w innej aplikacji</h3><p class="caption">Przeniesiemy zdjęcie i gotowe pytanie. Wystarczą bezpłatne wersje.</p><div class="panel">' + Object.entries(APPS).map(([k, [n, sub]]) => row('to-' + k, 'out', n, sub)).join('') + (ui.droid || navigator.share ? row('to-any', 'users', 'Inna aplikacja', 'Wybierz z listy telefonu') : '') + '</div></div>' +
       '<div><h3>Tutaj, w AutoDzienniku</h3><p class="caption">Odpowiedź od Gemini dla Twojego modelu, z oceną, czy możesz jechać.</p><div class="panel">' + row('here', 'scan', key ? 'Sprawdź tutaj' : 'Włącz odpowiedzi tutaj', key ? 'Bez opłat na planie „Free tier”. Z włączonymi płatnościami w Google kilka groszy.' : 'Wymaga klucza Google. Plan „Free tier” jest bez opłat, z limitem pytań.') + '</div></div>' +
       btn('back', 'Wróć do zaznaczania', 'ghost') + '</div>', car.name, car);
-    $('[data-a=back]').onclick = marking;
+    $('[data-a=back]').onclick = marking; if ($('[data-a=retry]')) $('[data-a=retry]').onclick = run;
     $('[data-a=here]').onclick = () => (ui.getKey() ? run() : keySheet(ui, () => choose()));
     for (const k of [...Object.keys(APPS), 'any']) { const b = $('[data-a=to-' + k + ']'); if (b) b.onclick = async () => { b.disabled = true; try { await elsewhere(APPS[k]); } catch { notify('Nie udało się przenieść pytania. Spróbuj ponownie.'); } finally { b.disabled = false; } }; }
   }
@@ -178,19 +218,20 @@ export function openScan(ui, car) {
   async function run() {
     if (!navigator.onLine) { $('#error').textContent = ERRORS.offline; return; }
     const ctl = new AbortController(); busy = ctl;
-    show('Sprawdzam…', '<div class="stack keep">' + view('busy') + '<p class="note center" role="status">To potrwa kilka do kilkunastu sekund.</p>' + btn('stop', 'Przerwij', 'ghost') + '</div>', car.name, car);
+    show('Sprawdzam…', '<div class="stack keep">' + view('busy') + '<div class="note center" role="status" id="live">Zwykle trwa to kilka sekund.</div>' + btn('stop', 'Przerwij', 'ghost') + '</div>', car.name, car);
     $('[data-a=stop]').onclick = () => { ctl.abort(); choose(); };
     let late = false;
-    const timer = setTimeout(() => { late = true; ctl.abort(); }, 60000);
+    const live = $('#live'), timer = setTimeout(() => { late = true; ctl.abort(); }, GIVE_UP), slow = setTimeout(() => { if (!live.dataset.on) live.textContent = 'Google odpowiada dziś wolno. Pytam też kolejne modele…'; }, NEXT_AFTER + 1500);
+    const show1 = (p) => { live.dataset.on = 1; live.innerHTML = '<h3>' + esc(p.name) + '</h3>' + esc(p.what) + '<small>Kończę odpowiedź…</small>'; };
     try {
-      const images = [await jpeg(pic, 1024, 0.76, mark)]; if (mark) images.push(await jpeg(pic, 768, 0.84, null, mark));
-      const a = await ask(ui.getKey(), prompt(car, ui.km, !!mark, note), images, ctl.signal);
+      const images = [await jpeg(pic, 960, 0.74, mark)]; if (mark) images.push(await jpeg(pic, 640, 0.84, null, mark));
+      const a = await ask(ui.getKey(), prompt(car, ui.km, !!mark, note), images, ctl.signal, show1);
       if (busy !== ctl || ctl.signal.aborted) return;
       answer = a; result();
     } catch (e) {
       if (busy !== ctl || (ctl.signal.aborted && !late) || !dlg.open) return;
-      choose(late ? ERRORS.time : ERRORS[e.code] || 'Nie udało się sprawdzić zdjęcia.' + (e.detail ? ' Odpowiedź Google: ' + e.detail.slice(0, 160) : ''));
-    } finally { clearTimeout(timer); if (busy === ctl) busy = null; }
+      choose(late ? ERRORS.time : ERRORS[e.code] || 'Nie udało się sprawdzić zdjęcia.', late ? '' : e.detail);
+    } finally { clearTimeout(timer); clearTimeout(slow); if (busy === ctl) busy = null; }
   }
 
   function result() {
