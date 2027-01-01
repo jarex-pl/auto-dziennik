@@ -174,7 +174,7 @@ if (FULL) {
     await b.tap('entryask'); await b.tap('type:warn'); await b.set('title', 'Wymiana klocków'); await b.set('cost', '777'); await b.ok(); await b.see('777 zł');
     await a.see('Marek · nowy wpis: Wymiana klocków', '#toast'); await a.tap('page:book'); await a.see('777 zł'); await a.see('Marek');
     await a.tap('entryask'); await a.tap('type:parking'); await a.set('cost', '12'); await a.ok(); await b.tap('page:book'); await b.see('Parking'); await b.shot('na-zywo');
-    await a.p.locator('#main .item', { hasText: 'Wymiana klocków' }).click(); await a.see('Dodane przez: Marek', '#dialog'); await a.set('cost', '700'); await a.ok(); await b.see('700 zł');
+    await a.p.locator('#main .item', { hasText: 'Wymiana klocków' }).click(); await a.tapLike('editentry:'); await a.see('Dodane przez: Marek', '#dialog'); await a.set('cost', '700'); await a.ok(); await b.see('700 zł');
     await b.tap('page:car'); await b.car('share'); await b.see('nowy wpis: Parking', '#log'); await b.tap('close');
   });
   await step('w tle bez połączenia, po powrocie zmiany innych osób', async () => {
