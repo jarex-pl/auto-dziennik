@@ -1,5 +1,9 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.10.0", date: "2027-01-01", changes: [
+    "Karta auta: kilka kompletów opon (letnie, zimowe, uniwersalne), każdy z własnym rozmiarem i ciśnieniem.",
+    "Karta auta: firma i nazwa oleju oraz filtry oleju, paliwa, powietrza i kabinowy. Osobno oryginał i zamiennik."
+  ] },
   { version: "1.9.1", date: "2027-01-01", changes: [
     "Poprawka: klawisz cofania działa tak samo na każdym telefonie. Zamyka okno, potem wraca do Garażu, a dopiero stamtąd zamyka aplikację."
   ] },

@@ -11,9 +11,14 @@ const random = (n, abc) => {
 export const newId = () => random(20, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789');
 const ENTRY = ['t', 'title', 'date', 'km', 'cost', 'l', 'until', 'next', 'note', 'dane'];
 const TERM = ['t', 'title', 'date', 'km', 'src', 'time', 'place', 'notify', 'dane'];
-/** Pola „Karty auta” z największą długością. */
-const CARD = { olej: 60, opony: 60, przod: 12, tyl: 12, lakier: 40, polisa: 60, tel: 24, uwagi: 500 };
-export const cleanCard = (k) => Object.fromEntries(Object.entries(CARD).map(([n, max]) => [n, typeof k?.[n] === 'string' ? k[n].trim().slice(0, max) : '']).filter(([, v]) => v));
+/** Pola „Karty auta” z największą długością. Filtry: O to numer oryginału, Z to zamiennik. */
+const CARD = { olejn: 60, olej: 60, lakier: 40, olejO: 60, olejZ: 60, paliwaO: 60, paliwaZ: 60, powietrzaO: 60, powietrzaZ: 60, kabinaO: 60, kabinaZ: 60, polisa: 60, tel: 24, uwagi: 500 };
+const cut = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : ''), filled = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
+/** Komplety opon. Karta z wersji 1.9.0 miała jeden komplet w osobnych polach. */
+const tyreSets = (k) => (Array.isArray(k?.kola) ? k.kola : [{ rozmiar: k?.opony, przod: k?.przod, tyl: k?.tyl }]).slice(0, 6)
+  .map((w) => filled({ rodzaj: ['letnie', 'zimowe', 'uniwersalne'].includes(w?.rodzaj) ? w.rodzaj : '', rozmiar: cut(w?.rozmiar, 60), model: cut(w?.model, 60), przod: cut(w?.przod, 12), tyl: cut(w?.tyl, 12) }))
+  .filter((w) => w.rozmiar || w.model || w.przod || w.tyl);
+export const cleanCard = (k) => { const o = filled(Object.fromEntries(Object.entries(CARD).map(([n, max]) => [n, cut(k?.[n], max)]))), kola = tyreSets(k); return kola.length ? { ...o, kola } : o; };
 const only = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const same = (a, b, keys) => JSON.stringify(only(a, keys)) === JSON.stringify(only(b, keys));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -1,5 +1,5 @@
 // Plik tworzony przez `npm run build`. Nie edytuj ręcznie.
-const CACHE = 'autodziennik-1.9.1-2459d41473';
+const CACHE = 'autodziennik-1.10.0-18566d98ec';
 // Plik i jego odcisk. Przy aktualizacji pobierają się tylko pliki, które naprawdę się zmieniły.
 const HASHES = {
  "./": "sha256-W6jknm91sIBx2gyfEzCR2Q0gQ68unK2nqXAIpcAnIv0=",
@@ -14,20 +14,20 @@ const HASHES = {
  "js/ai-panel.js": "sha256-RDm+mbjSG+iqP4f0yjPeBJTLHojMnj2HQlmVHAvBEiA=",
  "js/ai-tasks.js": "sha256-i3mq0kb48o4SiDf7ooOUcd1zYFGN+4k/+3me4j6p+xg=",
  "js/ai.js": "sha256-3ovEZPvqajTt/+EvMxPiubSABTEjx+a1j/+bRuAMSRk=",
- "js/app.js": "sha256-7XdtVR587RzI5mK+mHt+Zrp2+ig9eSvS1Qfbr3kB7E8=",
+ "js/app.js": "sha256-GLheotM7+rSFbQh2bfJwe9Vjbmy+eUlja+GzkoDHxIk=",
  "js/backup.js": "sha256-LGjsV6OMUWHTedliG4AyxZ+G/EQ8cyDcrDKD+g/kZvs=",
  "js/config.js": "sha256-e/UM14SxzT8IJPvhE1cKA7SIui5HY/Yw/6B96Qqk+9o=",
  "js/scan.js": "sha256-J1ZNt6zvJcSApBLuuiTI1HlV6tDGX3dIwndCEjFcwHc=",
- "js/store.js": "sha256-yGenYWJ0WJdxwbo1SWVZ/MrGtWtn+jg5JA/2zOnUuoo=",
+ "js/store.js": "sha256-gCKoRI4kGJIkcvaZscVGeLUbl2VJHnXtdSsFHxKWNA8=",
  "js/updates.js": "sha256-SKzxrzx93xat2F5eGcOm+vlWFpTgS92qRqWDzDLGTMg=",
- "js/version.js": "sha256-BEiI+U7fh7tE0syicHog3F4zOXWlqnxrAq1kHMU/JJA=",
+ "js/version.js": "sha256-MkOIXPg+RVHAH3yziLgLmruVoQYNTkpJKEzBAugujp4=",
  "lib/autotable.min.js": "sha256-g92OWuKUNr09PvT0qRUSWzlRJkmUwl3gNZ0/vRBavhU=",
  "lib/fonts.js": "sha256-6sgoHlARHLeoUdaVdxN9KbPlKwKikVDzqO80larQ5qQ=",
  "lib/jspdf.umd.min.js": "sha256-5lUfzcMvCdaFOyxRJtGNAdlEfg2mGKQaEevu4PbCDVQ=",
  "lib/qr.js": "sha256-eeyG+ChWAFsciHkFz8z8++w4Icphx/1alS+qX3ePeRw=",
  "lib/report.js": "sha256-HN6vPRi0dQVPr51oVPC+mV9W7iqfUPDtjwqG4Ke/kYM=",
  "manifest.webmanifest": "sha256-Yh0kSOTJY9BVWVvPw/FyiUmmI2ZtKUmNbWKzUOBbkyM=",
- "styles.css": "sha256-0jwIAvLcnLDrYobrtg6dFw+d1vc8i34nu+Mweqod86s=",
+ "styles.css": "sha256-j27Gsr6tLvXaNVpWUrsrN16cU7UO4UwdQz+0jR8KIb4=",
  "vendor/firebase.js": "sha256-6i5HVgQlaLba9wHNcI7w/ArloMjPnJKxCSEJRtU/ZY8="
 };
 const FILES = Object.keys(HASHES), LIST = './__spis';
