@@ -121,3 +121,6 @@ header{position:sticky;top:0;z-index:4}@media(max-width:860px){header{background
 .columns .problems{grid-column:1/-1;order:-3;display:flex;flex-direction:column;gap:12px}.probcard{border:1px solid #8a6232;border-radius:18px;background:#1d1a17;padding:2px 14px 14px}.probcard .item{border:0}.probcard .state{margin-top:0}.probcard p{margin:0 0 12px;line-height:1.45}.probcard p.belled{display:flex;align-items:center;gap:7px}.probcard .btn,.probcard .ghost{min-height:46px;font-size:15px;padding-inline:8px}
 @media(max-width:380px){.sheetbody .two>.btn,.sheetbody .two>.ghost{padding-inline:6px;font-size:14.5px;white-space:nowrap}}
 .docs .docrow:last-child{border:0}
+/* Pola, które rosną razem z tekstem */
+.sec input,.sec textarea,.sec select{font-size:14.5px}textarea.auto{field-sizing:content;resize:none;line-height:1.45;overflow:hidden;overflow-wrap:anywhere}textarea.line{min-height:48px}textarea.auto.open{min-height:132px}
+@supports (-webkit-touch-callout:none){.sec input,.sec textarea,.sec select{font-size:16px}}

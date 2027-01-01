@@ -1,5 +1,9 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.8.1", date: "2027-01-01", changes: [
+    "Długa nazwa i opis są widoczne w całości: pola same rosną, a opis po stuknięciu dostaje więcej miejsca.",
+    "Mniejsza czcionka w polach formularzy."
+  ] },
   { version: "1.8.0", date: "2027-01-01", changes: [
     "Przypomnienie możesz odłożyć, anulować albo oznaczyć jako wykonane.",
     "Naprawy mają stan: Naprawione albo Problem. Nierozwiązany problem widać na ekranie auta i w Garażu.",

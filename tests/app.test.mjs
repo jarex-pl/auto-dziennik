@@ -137,6 +137,12 @@ await step('naprawa: plan, wykonanie, cofnięcie, problem i nowy termin', async 
   await a.p.locator('#main .item', { hasText: 'Pompa wody' }).filter({ has: a.p.locator('.sum', { hasText: /^100\s/ }) }).click(); await a.tapLike('undo:'); await a.tapLike('undook:'); await a.tap('page:home'); await a.see('Nadal cieknie', '.problems'); await a.tapLike('fixed:'); await a.p.waitForFunction(() => !document.querySelector('.problems')); await a.tap('remall'); await item('Pompa wody').click(); await a.tapLike('cancel:'); await a.tapLike('dropterm:'); await a.gone('Pompa wody');
   await a.tap('page:book'); await item('Pompa wody').click(); await a.see('Wcześniej: Nadal cieknie', '#dialog'); await a.tapLike('editentry:'); await a.tapLike('delete:'); await a.tapLike('confirm:'); await a.gone('Pompa wody');
 });
+await step('długa nazwa i opis widoczne w całości', async () => {
+  const whole = (n) => a.p.$eval(`#dialog [name="${n}"]`, (t) => [t.scrollHeight <= t.clientHeight + 1, t.offsetHeight]), name = 'Naprawa wentylatorów chłodnicy i czujnika temperatury';
+  await a.tap('page:home'); await a.tap('entryask'); const one = (await whole('title'))[1]; await a.p.fill('#dialog [name=title]', ''); await a.p.locator('#dialog [name=title]').pressSequentially(name); await a.p.keyboard.press('Enter'); await a.see('Dodaj wpis', '#dialogTitle'); assert.equal(await a.p.inputValue('#dialog [name=title]'), name);
+  const t = await whole('title'); assert.ok(t[0] && t[1] > one, 'nazwa w dwóch wierszach'); const before = (await whole('note'))[1]; await a.p.click('#dialog [name=note]'); assert.ok((await whole('note'))[1] > before, 'opis rośnie po stuknięciu');
+  await a.set('note', 'Wentylatory pracują cały czas nawet po wyłączeniu stacyjki. '.repeat(10)); assert.ok((await whole('note'))[0], 'cały opis widoczny'); await a.shot('dlugi-opis'); await a.tap('close');
+});
 await step('dane zostają po zamknięciu i otwarciu', async () => { await a.tap('page:cost'); await a.p.reload(); await a.see('Toyota Test', '.hero'); await a.tap('page:book'); await a.see('1 200 zł'); });
 await step('praca bez internetu', async () => {
   await a.p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active && (await caches.keys()).length > 0);
