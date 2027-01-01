@@ -73,7 +73,9 @@ function count(id) {
   return { day: Math.max(sum(l.z[id]), sum(day.z[id])), minute: Math.max(last(l.z[id]), last(day.z[id])) };
 }
 function note(id) { const l = local(), min = Math.floor(Date.now() / 60000), add = (z) => { z[id] ??= {}; z[id][min] = (z[id][min] || 0) + 1; }; add(l.z); set('dzien', l); if (me.cloud) { add(day.z); store.aiCount(me.owner, l.id, id, min); } }
-function logError(id, code, text) { const l = local(), x = { t: Date.now(), m: id, k: code, o: text.slice(0, 160) }; l.e = [...l.e, x].slice(-40); set('dzien', l); set('bledy', [...get('bledy', []), x].slice(-40)); if (me.cloud) store.aiError(me.owner, l.id, x); }
+function logError(id, code, text) { const l = local(), x = { t: Date.now(), m: id, k: code, o: text.slice(0, 160) }; l.e = [...l.e, x].slice(-40); set('dzien', l); set('bledy', [...get('bledy', []), x].slice(-40)); if (me.cloud) store.aiError(me.owner, l.id, x); return x.t + x.m; }
+/** Dopisuje do błędów, jak skończyło się pytanie: który model odpowiedział albo że żaden. */
+function settle(keys, model) { if (keys.length) set('bledy', get('bledy', []).map((x) => (keys.includes(x.t + x.m) ? { ...x, w: model } : x))); }
 export const errors = () => { const seen = new Set(); return [...get('bledy', []), ...day.e].filter((x) => !seen.has(x.t + x.m) && seen.add(x.t + x.m)).sort((a, b) => b.t - a.t).slice(0, 40); };
 /** Czy model można teraz zapytać; jeśli nie, to od kiedy i dlaczego. */
 function state(m, t = Date.now()) {
@@ -121,7 +123,7 @@ async function once(m, q, exact, signal, onText, check) {
   try { const t = await google(m, q, exact, signal, onText), r = check(t); if (!r) throw fail('pusta', 'niepełna odpowiedź'); resume(m.id); return r; }
   catch (e) {
     if (e.name === 'AbortError' || e.code === 'offline') throw e;
-    const n = (pauses()[m.id]?.streak || 0) + 1; logError(m.id, e.status ? String(e.status) : e.code, e.detail);
+    const n = (pauses()[m.id]?.streak || 0) + 1; e.nr = logError(m.id, e.status ? String(e.status) : e.code, e.detail || '');
     if (e.code === 'dzien') { pause(m.id, today().end - Date.now(), 'dzien', 1); if (me.cloud) store.aiSpent(me.owner, today().id, m.id); }
     else if (e.code === 'minuta') pause(m.id, Math.max(e.wait || 0, Math.min(6e5, 15000 * 2 ** (n - 1)) * speed.k), 'minuta', n);
     else if (e.code === 'zajete') pause(m.id, jitter(Math.min(6e5, 4000 * 2 ** (n - 1))) * speed.k, 'zajety', n);
@@ -139,27 +141,28 @@ function order(exact) {
 /** Pyta modele po kolei. Gdy wszystkie zawiodą chwilowo, czeka coraz dłużej i próbuje ponownie. */
 async function askAll(models, q, exact, signal, on, check, onText, time = TIME, rounds = PAUSES.length + 1) {
   if (!models.length) throw fail('wylaczone');
-  const end = Date.now() + time * Math.max(speed.k, 0.05), log = [], skip = new Set(); let last = null;
+  const end = Date.now() + time * Math.max(speed.k, 0.05), log = [], seen = [], skip = new Set(); let last = null;
+  const lost = (code, more) => { settle(seen, ''); return fail(code, log.join(', '), { ...more, seen }); };
   for (let r = 0; r < rounds; r++) {
     for (const m of models) {
       if (Date.now() > end) break; if (skip.has(m.id) || !state(m).ok) continue;
       on({ typ: 'model', model: m.nazwa, proba: log.length + 1 });
-      try { return { model: m.id, wynik: await once(m, q, exact, signal, onText, check) }; }
+      try { const wynik = await once(m, q, exact, signal, onText, check); settle(seen, m.id); return { model: m.id, wynik }; }
       catch (e) {
         if (e.name === 'AbortError' || e.code === 'offline') throw e;
-        last = e; log.push(m.nazwa.replace('Gemini ', '') + ': ' + (e.status || e.detail || e.code));
+        last = e; seen.push(e.nr); log.push(m.nazwa.replace('Gemini ', '') + ': ' + (e.status || e.detail || e.code));
         // Ponowne to samo pytanie nic nie da, a zużyje limit. Modele z małym limitem dobowym dostają przy przeciążeniu jedną próbę.
         if (['pusta', 'odrzucone', 'pole'].includes(e.code) || e.code === 'zajete' && m.rpd <= 50 && models.length > 1) skip.add(m.id);
-        if (e.code === 'klucz' || e.code === 'platnosci') throw fail(e.code, log.join(', '));
+        if (e.code === 'klucz' || e.code === 'platnosci') throw lost(e.code);
       }
     }
     const left = models.filter((m) => !skip.has(m.id)).map((m) => state(m)), soon = left.filter((s) => s.ok || !['dzien', 'wylaczony', 'brak'].includes(s.why));
-    if (!soon.length) { if (skip.size) break; throw fail('dzien', log.join(', '), { until: Math.min(...left.map((s) => s.until)) }); }
+    if (!soon.length) { if (skip.size) break; throw lost('dzien', { until: Math.min(...left.map((s) => s.until)) }); }
     if (r === rounds - 1) break;
     const ms = Math.max(Math.min(...soon.map((s) => s.until)) - Date.now() + 50, jitter(PAUSES[r]) * speed.k); if (Date.now() + ms > end) break;
     on({ typ: 'czekam', sekundy: Math.ceil(ms / 1000) }); await sleep(ms); if (signal?.aborted) throw new DOMException('stop', 'AbortError');
   }
-  throw fail(last && ['pusta', 'odrzucone'].includes(last.code) ? last.code : 'zajete', log.join(', '));
+  throw lost(last && ['pusta', 'odrzucone'].includes(last.code) ? last.code : 'zajete');
 }
 
 // ---------- analiza zdjęcia ----------
@@ -180,14 +183,17 @@ export async function analyse(body, signal, on) {
     const r = await askAll(order(z.dokladnie), q, z.dokladnie, signal, on, check, part), best = me.set.modele.find((m) => m.id === me.set.trudne);
     // Nieczytelny dokument: jedna dodatkowa próba dokładniejszym modelem, jeśli ma wolny limit.
     if (z.typ === 'dokument' && r.wynik.czytelnosc === 'slaba' && me.set.autoTrudne && me.set.tryb === 'auto' && best && r.model !== best.id && state(best).ok) {
-      on({ typ: 'dokladniej', model: best.nazwa }); try { Object.assign(r, await askAll([best], q, true, signal, on, check, null, 40000, 1)); } catch (e) { if (e.name === 'AbortError') throw e; }
+      on({ typ: 'dokladniej', model: best.nazwa }); try { Object.assign(r, await askAll([best], q, true, signal, on, check, null, 40000, 1)); } catch (e) { if (e.name === 'AbortError') throw e; settle(e.seen || [], r.model); }
     }
-    const save = { id, t: Date.now(), model: r.model, wynik: r.wynik }; set('wyniki', [save, ...get('wyniki', [])].slice(0, 40)); if (me.cloud) store.aiKeep(me.owner, save); return out(r);
+    const save = { id, t: Date.now(), model: r.model, wynik: r.wynik }; set('wyniki', [{ ...save, auto: String(body.auto?.nazwa || '') }, ...get('wyniki', [])].slice(0, 40)); if (me.cloud) store.aiKeep(me.owner, save); return out(r);
   });
   queue = job; running.set(id, job); job.finally(() => running.delete(id)).catch(() => {});
   return job;
 }
 export const kept = () => get('wyniki', []).length;
+/** Zapamiętane odpowiedzi z tego telefonu, od najnowszej. Zdjęć nie przechowujemy. */
+export const keptList = () => get('wyniki', []).sort((a, b) => b.t - a.t).map((r) => ({ ...r, nazwaModelu: me.set.modele.find((m) => m.id === r.model)?.nazwa || r.model }));
+export const dropKept = (id) => { set('wyniki', get('wyniki', []).filter((r) => r.id !== id)); if (me.own && me.cloud) store.aiDrop(me.owner, id); };
 export const clearKept = () => { set('wyniki', null); if (me.own && me.cloud) return race(store.aiClear(), 8000); };
 
 /** Test połączenia: sprawdza klucz i dostępność modeli. Nie zużywa limitu pytań. */

@@ -1,5 +1,9 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.11.0", date: "2027-01-01", changes: [
+    "Sztuczna inteligencja: poprzednie odpowiedzi można otworzyć, przeczytać i zapisać do historii auta.",
+    "Historia błędów po polsku. Widać, który model odpowiedział zamiast zajętego."
+  ] },
   { version: "1.10.0", date: "2027-01-01", changes: [
     "Karta auta: kilka kompletów opon (letnie, zimowe, uniwersalne), każdy z własnym rozmiarem i ciśnieniem.",
     "Karta auta: firma i nazwa oleju oraz filtry oleju, paliwa, powietrza i kabinowy. Osobno oryginał i zamiennik."

@@ -17,6 +17,43 @@ const APPS = {
   copilot: ['Copilot', 'Zdjęcie i pytanie', 'https://copilot.microsoft.com/', 'com.microsoft.copilot'],
   google: ['Google', 'Wyszukiwanie zdjęciem', 'https://lens.google.com/', 'com.google.android.googlequicksearchbox']
 };
+/** Treść odpowiedzi o kontrolce lub części. */
+function partView({ esc }, a) {
+  const [label, color] = LEVEL[a.pilnosc], part = (title, html) => (html ? '<div><h3>' + title + '</h3>' + html + '</div>' : ''), p = (t) => (t ? '<p class="note">' + esc(t) + '</p>' : ''), l = (tag, x) => (x.length ? '<' + tag + ' class="changes">' + x.map((t) => '<li>' + esc(t) + '</li>').join('') + '</' + tag + '>' : '');
+  return '<div class="obs level" style="--c:' + color + '"><b>' + label + '</b>' + esc(a.jazda) + '</div>' + part('Co to jest', p(a.coTo)) + part('Możliwe przyczyny', l('ol', a.przyczyny)) + part('Co zrobić', l('ol', a.kroki)) + part('W tym aucie', p(a.model)) +
+    '<div class="obs"><b>' + SURE[a.pewnosc] + '</b>' + (a.zdjecie ? esc(a.zdjecie) + ' ' : '') + 'To podpowiedź automatu i może się mylić. Potwierdź ją w instrukcji auta albo u mechanika.</div>';
+}
+function partEntry(a) {
+  const label = LEVEL[a.pilnosc][0], text = [a.coTo, label + '. ' + a.jazda, a.przyczyny.length ? 'Możliwe przyczyny: ' + a.przyczyny.join('; ') : '', a.kroki.length ? 'Co zrobić: ' + a.kroki.join('; ') : ''].filter(Boolean).join('\n');
+  return { t: 'warn', title: a.nazwa.slice(0, 60), note: text.length > 800 ? text.slice(0, 797) + '…' : text, cost: '0', stan: a.pilnosc === 'info' ? '' : 'problem', prob: a.pilnosc === 'info' ? '' : (label + '. ' + a.jazda).slice(0, 200) };
+}
+const dated = (a) => ['shield', 'calendar', 'parking'].includes(a.rodzaj);
+/** Pola odczytane z dokumentu. */
+function docView(ui, a) {
+  const { esc } = ui, f = (n, v) => '<div class="docrow"><span>' + n + '</span>' + (v ? '<b>' + esc(v) + '</b>' : '<i>nie odczytano</i>') + '</div>', poor = a.czytelnosc === 'slaba' || a.pewnosc === 'niska';
+  return (poor ? '<div class="obs level" style="--c:#ffc177"><b>Zdjęcie jest mało czytelne</b>Porównaj odczyt z dokumentem.' + (a.brakuje.length ? ' Brakuje: ' + esc(a.brakuje.join(', ')) + '.' : '') + '</div>' : '') +
+    '<div class="panel docs">' + f('Rodzaj', ui.types[a.rodzaj][0]) + f('Data', a.data && ui.dt(a.data)) + f('Kwota', a.kwota && ui.money(Math.round(a.kwota * 100))) + (a.przebieg ? f('Przebieg', ui.loc(a.przebieg) + ' km') : '') + (a.litry ? f('Ilość', ui.loc(a.litry, 2) + ' l') : '') + (dated(a) ? f('Ważne do', a.wazneDo && ui.dt(a.wazneDo)) : '') + (a.opis ? '<p class="caption">' + esc(a.opis) + '</p>' : '') + '</div>';
+}
+const docEntry = (ui, a) => ({ t: a.rodzaj, title: a.tytul, note: a.opis, date: a.data, cost: a.kwota ? ui.loc(a.kwota, 2) : '', km: a.przebieg ? ui.loc(a.przebieg) : '', l: a.rodzaj === 'fuel' && a.litry ? String(a.litry).replace('.', ',') : '', until: dated(a) ? a.wazneDo : '' });
+
+/** Poprzednie odpowiedzi z tego telefonu. car: auto, do którego można zapisać odpowiedź. back: powrót do okna, z którego przyszliśmy. */
+export function openKept(ui, car, back) {
+  const { show, btn, ic, esc, notify, $, row } = ui, isDoc = (a) => 'rodzaj' in a, title = (a) => a.nazwa || a.tytul || 'Odczytany dokument';
+  const at = (t) => new Date(t).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const list = () => {
+    const l = ai.keptList(); if (!l.length) return back();
+    show('Poprzednie odpowiedzi', '<div class="stack keep"><div class="panel">' + l.map((r, i) => row('kept-' + i, isDoc(r.wynik) ? r.wynik.rodzaj : 'scan', esc(title(r.wynik)), esc([r.auto, at(r.t)].filter(Boolean).join(' · ')), isDoc(r.wynik) ? '#a4b0bf' : LEVEL[r.wynik.pilnosc][1])).join('') + '</div><p class="caption">Zapamiętanych jest do 40 ostatnich odpowiedzi, bez zdjęć.</p>' + btn('goback', 'Wróć', 'ghost') + btn('clearall', ic('trash', 18) + 'Usuń wszystkie', 'mutebtn') + '</div>');
+    l.forEach((r, i) => { $('[data-a=kept-' + i + ']').onclick = () => one(r); }); $('[data-a=goback]').onclick = back; let sure = false;
+    $('[data-a=clearall]').onclick = async (e) => { const b = e.currentTarget; if (!sure) { sure = true; b.textContent = 'Na pewno? Stuknij jeszcze raz, żeby usunąć'; return; } b.disabled = true; await ai.clearKept(); notify('Usunięto zapamiętane odpowiedzi'); if (b.isConnected) back(); };
+  };
+  const one = (r) => {
+    const a = r.wynik, save = car && (!r.auto || r.auto === car.name);
+    show(esc(title(a)), '<div class="stack keep scanres">' + (isDoc(a) ? docView(ui, a) : partView(ui, a)) + '<p class="caption">' + at(r.t) + '. Model: ' + esc(r.nazwaModelu) + '.</p>' + (save ? btn('save', isDoc(a) ? 'Sprawdź i dodaj wpis' : 'Zapisz do historii') : '') + '<div class="two">' + btn('goback', 'Wróć', 'ghost') + btn('drop', ic('trash', 18) + 'Usuń', 'ghost danger') + '</div></div>', r.auto || (car ? car.name : ''));
+    $('[data-a=goback]').onclick = list; $('[data-a=drop]').onclick = () => { ai.dropKept(r.id); notify('Usunięto odpowiedź'); list(); };
+    if (save) $('[data-a=save]').onclick = () => ui.save(isDoc(a) ? docEntry(ui, a) : partEntry(a));
+  };
+  list();
+}
 /** Otwiera funkcję. ui: narzędzia z app.js. doc: od razu odczyt dokumentu. */
 export function openScan(ui, car, doc = false) {
   const { show, btn, ic, esc, notify, dlg, $, row } = ui;
@@ -31,7 +68,8 @@ export function openScan(ui, car, doc = false) {
     show(doc ? 'Odczytaj dokument' : 'Co to jest?', '<div class="stack keep">' + '<div class="wrap marks">' + btn('kind-part', 'Kontrolka lub część', 'chip' + (doc ? '' : ' sel')) + btn('kind-doc', 'Dokument', 'chip' + (doc ? ' sel' : '')) + '</div>' + '<p class="note">' + (doc ? 'Zrób zdjęcie paragonu, faktury, polisy albo zaświadczenia z badania. Z odczytanych danych powstanie gotowy wpis.' : 'Zrób zdjęcie kontrolki, części albo komunikatu. Potem zaznacz palcem, o co pytasz.') + '</p>' +
       (old ? '' : btn('shot', ic('camera', 20) + 'Zrób zdjęcie')) + btn('gallery', ic('photo', 20) + 'Wybierz z galerii', old ? 'btn' : 'ghost') +
       '<input id="shot" type="file" accept="image/*" capture="environment" hidden><input id="gallery" type="file" accept="image/*" hidden><div class="error" id="error" role="alert"></div>' +
-      '<p class="caption">' + (old ? 'Żeby robić zdjęcie prosto stąd, zainstaluj nową aplikację: Konto → Sprawdź aktualizacje. Na razie zrób zdjęcie aparatem i wybierz je z galerii.' : doc ? 'Połóż dokument płasko, w dobrym świetle i zmieść go w całości.' : 'Zatrzymaj auto, zanim zrobisz zdjęcie.') + '</p></div>', sub, car);
+      '<p class="caption">' + (old ? 'Żeby robić zdjęcie prosto stąd, zainstaluj nową aplikację: Konto → Sprawdź aktualizacje. Na razie zrób zdjęcie aparatem i wybierz je z galerii.' : doc ? 'Połóż dokument płasko, w dobrym świetle i zmieść go w całości.' : 'Zatrzymaj auto, zanim zrobisz zdjęcie.') + '</p>' + (ai.kept() ? btn('kept', ic('book', 18) + 'Poprzednie odpowiedzi (' + ai.kept() + ')', 'mutebtn') : '') + '</div>', sub, car);
+    if ($('[data-a=kept]')) $('[data-a=kept]').onclick = () => openKept(ui, car, start);
     $('[data-a=kind-part]').onclick = () => { doc = false; start(); }; $('[data-a=kind-doc]').onclick = () => { doc = true; start(); };
     for (const k of ['shot', 'gallery']) {
       const b = $('[data-a=' + k + ']'), i = $('#' + k);
@@ -142,28 +180,21 @@ export function openScan(ui, car, doc = false) {
   const source = (r) => '<p class="caption">' + (r.zPamieci ? 'Wynik z pamięci z ' + new Date(r.zPamieci).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' }) + ', bez zużycia limitu. ' : '') + 'Model: ' + esc(r.model) + '.</p>';
 
   function result(r, exact) {
-    const a = r.wynik, [label, color] = LEVEL[a.pilnosc], part = (title, html) => (html ? '<div><h3>' + title + '</h3>' + html + '</div>' : ''), p = (t) => (t ? '<p class="note">' + esc(t) + '</p>' : ''), l = (tag, x) => (x.length ? '<' + tag + ' class="changes">' + x.map((t) => '<li>' + esc(t) + '</li>').join('') + '</' + tag + '>' : '');
-    show(esc(a.nazwa), '<div class="stack keep scanres">' + view('small') + '<div class="obs level" style="--c:' + color + '"><b>' + label + '</b>' + esc(a.jazda) + '</div>' +
-      part('Co to jest', p(a.coTo)) + part('Możliwe przyczyny', l('ol', a.przyczyny)) + part('Co zrobić', l('ol', a.kroki)) + part('W tym aucie', p(a.model)) +
-      '<div class="obs"><b>' + SURE[a.pewnosc] + '</b>' + (a.zdjecie ? esc(a.zdjecie) + ' ' : '') + 'To podpowiedź automatu i może się mylić. Potwierdź ją w instrukcji auta albo u mechanika.</div>' + source(r) +
+    const a = r.wynik;
+    show(esc(a.nazwa), '<div class="stack keep scanres">' + view('small') + partView(ui, a) + source(r) +
       (exact || r.dokladny ? '' : btn('exact', ic('scan', 20) + 'Sprawdź dokładniej', 'ghost')) + btn('back', 'Zmień zaznaczenie lub dopytaj', 'ghost') + '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('keep', 'Zapisz do historii') + '</div></div>', sub, car);
     if ($('[data-a=exact]')) $('[data-a=exact]').onclick = () => run(true);
     $('[data-a=back]').onclick = () => marking(); $('[data-a=again]').onclick = start;
-    $('[data-a=keep]').onclick = () => {
-      const text = [a.coTo, label + '. ' + a.jazda, a.przyczyny.length ? 'Możliwe przyczyny: ' + a.przyczyny.join('; ') : '', a.kroki.length ? 'Co zrobić: ' + a.kroki.join('; ') : ''].filter(Boolean).join('\n');
-      ui.save({ t: 'warn', title: a.nazwa.slice(0, 60), note: text.length > 800 ? text.slice(0, 797) + '…' : text, cost: '0', stan: a.pilnosc === 'info' ? '' : 'problem', prob: a.pilnosc === 'info' ? '' : (label + '. ' + a.jazda).slice(0, 200) });
-    };
+    $('[data-a=keep]').onclick = () => ui.save(partEntry(a));
   }
 
   /** Odczytane pola. Trafiają do formularza wpisu, więc przed zapisem można wszystko poprawić. */
   function docResult(r, exact) {
-    const a = r.wynik, f = (n, v) => '<div class="docrow"><span>' + n + '</span>' + (v ? '<b>' + esc(v) + '</b>' : '<i>nie odczytano</i>') + '</div>', until = ['shield', 'calendar', 'parking'].includes(a.rodzaj);
-    const poor = a.czytelnosc === 'slaba' || a.pewnosc === 'niska';
-    show(esc(a.tytul || 'Odczytany dokument'), '<div class="stack keep scanres">' + view('small doc') + (poor ? '<div class="obs level" style="--c:#ffc177"><b>Zdjęcie jest mało czytelne</b>Porównaj odczyt z dokumentem.' + (a.brakuje.length ? ' Brakuje: ' + esc(a.brakuje.join(', ')) + '.' : '') + '</div>' : '') +
-      '<div class="panel docs">' + f('Rodzaj', ui.types[a.rodzaj][0]) + f('Data', a.data && ui.dt(a.data)) + f('Kwota', a.kwota && ui.money(Math.round(a.kwota * 100))) + (a.przebieg ? f('Przebieg', ui.loc(a.przebieg) + ' km') : '') + (a.litry ? f('Ilość', ui.loc(a.litry, 2) + ' l') : '') + (until ? f('Ważne do', a.wazneDo && ui.dt(a.wazneDo)) : '') + (a.opis ? '<p class="caption">' + esc(a.opis) + '</p>' : '') + '</div>' + source(r) +
+    const a = r.wynik;
+    show(esc(a.tytul || 'Odczytany dokument'), '<div class="stack keep scanres">' + view('small doc') + docView(ui, a) + source(r) +
       (exact || r.dokladny ? '' : btn('exact', ic('scan', 20) + 'Odczytaj dokładniej', 'ghost')) + '<div class="savebar">' + btn('again', ic('camera', 21), 'ghost', 'Inne zdjęcie') + btn('keep', 'Sprawdź i dodaj wpis') + '</div></div>', sub, car);
     if ($('[data-a=exact]')) $('[data-a=exact]').onclick = () => run(true); $('[data-a=again]').onclick = start;
-    $('[data-a=keep]').onclick = () => ui.save({ t: a.rodzaj, title: a.tytul, note: a.opis, date: a.data, cost: a.kwota ? ui.loc(a.kwota, 2) : '', km: a.przebieg ? ui.loc(a.przebieg) : '', l: a.rodzaj === 'fuel' && a.litry ? String(a.litry).replace('.', ',') : '', until: until ? a.wazneDo : '' });
+    $('[data-a=keep]').onclick = () => ui.save(docEntry(ui, a));
   }
 
   /** Zdjęcie z zaznaczeniem i gotowe pytanie trafiają do wybranej aplikacji. */

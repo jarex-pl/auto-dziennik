@@ -286,6 +286,7 @@ export const aiCount = (owner, day, model, minute) => quiet(fb.setDoc(aiRef(owne
 export const aiError = (owner, day, x) => quiet(fb.setDoc(aiRef(owner, 'dni', day), { e: { [x.t + '-' + x.m.replace(/\W/g, '')]: x } }, { merge: true }));
 export const aiSpent = (owner, day, model) => quiet(fb.setDoc(aiRef(owner, 'dni', day), { p: { [model]: true } }, { merge: true }));
 export const aiResult = async (owner, id) => { const d = (await fb.getDocFromServer(aiRef(owner, 'wyniki', id))).data(); return d && { t: d.t, model: d.model, wynik: JSON.parse(d.wynik) }; };
+export const aiDrop = (owner, id) => quiet(fb.deleteDoc(aiRef(owner, 'wyniki', id)));
 export const aiKeep = (owner, r) => quiet(fb.setDoc(aiRef(owner, 'wyniki', r.id), { t: r.t, model: r.model, wynik: JSON.stringify(r.wynik) }));
 
 /** Wczytuje auta z kopii jako nowe auta. Niczego nie nadpisuje. */
