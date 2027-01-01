@@ -1,5 +1,5 @@
 // Plik tworzony przez `npm run build`. Nie edytuj ręcznie.
-const CACHE = 'autodziennik-1.8.2-5cb6892124';
+const CACHE = 'autodziennik-1.8.3-59cf4c6082';
 // Plik i jego odcisk. Przy aktualizacji pobierają się tylko pliki, które naprawdę się zmieniły.
 const HASHES = {
  "./": "sha256-W6jknm91sIBx2gyfEzCR2Q0gQ68unK2nqXAIpcAnIv0=",
@@ -14,20 +14,20 @@ const HASHES = {
  "js/ai-panel.js": "sha256-RDm+mbjSG+iqP4f0yjPeBJTLHojMnj2HQlmVHAvBEiA=",
  "js/ai-tasks.js": "sha256-i3mq0kb48o4SiDf7ooOUcd1zYFGN+4k/+3me4j6p+xg=",
  "js/ai.js": "sha256-3ovEZPvqajTt/+EvMxPiubSABTEjx+a1j/+bRuAMSRk=",
- "js/app.js": "sha256-aqLPKKA0NnBTMMZDb+GMdl1gi7aqooT9YlYZ4OPqAiY=",
+ "js/app.js": "sha256-1dOBb3AgfdhRf7xY2OVkBEPWTpSMsVfPMXxGV6/AIRY=",
  "js/backup.js": "sha256-kBNZRXA6Mb97AVWagSiZDyeXE4AbnE4XGJUbETk5ygY=",
  "js/config.js": "sha256-e/UM14SxzT8IJPvhE1cKA7SIui5HY/Yw/6B96Qqk+9o=",
  "js/scan.js": "sha256-J1ZNt6zvJcSApBLuuiTI1HlV6tDGX3dIwndCEjFcwHc=",
  "js/store.js": "sha256-P+ZomEG/6zZQglDn3l0Eg9xYWHpFu8G5iIVm27mwOmU=",
  "js/updates.js": "sha256-afG0TdJreWvQ6RCH0Hm1RKSeUJWISS1WfgZfTfx1jAw=",
- "js/version.js": "sha256-cV8vZZPeR4LIiiFmR3vFwQkLZoBZFzFMONkx4cWnoyM=",
+ "js/version.js": "sha256-mAZhEp3EaNtH5t9Dn8y7IKjK8mISNEKsIt2vZcDpvKk=",
  "lib/autotable.min.js": "sha256-g92OWuKUNr09PvT0qRUSWzlRJkmUwl3gNZ0/vRBavhU=",
  "lib/fonts.js": "sha256-6sgoHlARHLeoUdaVdxN9KbPlKwKikVDzqO80larQ5qQ=",
  "lib/jspdf.umd.min.js": "sha256-5lUfzcMvCdaFOyxRJtGNAdlEfg2mGKQaEevu4PbCDVQ=",
  "lib/qr.js": "sha256-eeyG+ChWAFsciHkFz8z8++w4Icphx/1alS+qX3ePeRw=",
  "lib/report.js": "sha256-HN6vPRi0dQVPr51oVPC+mV9W7iqfUPDtjwqG4Ke/kYM=",
  "manifest.webmanifest": "sha256-Yh0kSOTJY9BVWVvPw/FyiUmmI2ZtKUmNbWKzUOBbkyM=",
- "styles.css": "sha256-LYKWt7IaFnQp6Vc2jpL8+DBWPdytEyIDyBxr5QjaHPU=",
+ "styles.css": "sha256-+3hOYcJJA4Br6U3O2I3PorR7Vxpnk6nDbWXpdRp2NaM=",
  "vendor/firebase.js": "sha256-6i5HVgQlaLba9wHNcI7w/ArloMjPnJKxCSEJRtU/ZY8="
 };
 const FILES = Object.keys(HASHES), LIST = './__spis';

@@ -1,5 +1,9 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.8.3", date: "2027-01-01", changes: [
+    "Ekran auta: ostatnie wpisy i najbliższe terminy zajmują mniej miejsca.",
+    "Ikona osoby przy imieniu: widać, kto dodał wpis we wspólnym aucie."
+  ] },
   { version: "1.8.2", date: "2027-01-01", changes: [
     "Historia jest gęstsza: mniejsza czcionka i odstępy, więc na ekranie mieści się więcej wpisów."
   ] },

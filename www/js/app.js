@@ -146,11 +146,11 @@ function problemCard(e){
 const f=fixTerm(e);
 return '<div class="probcard">'+btn('state:'+e.id,badge(e.t,'#ffc177')+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+dt(e.date)+(e.cost?sep+money(e.cost):'')+'</small></span>'+stateChip(e),'item')+(e.dane.prob?'<p>'+esc(e.dane.prob)+'</p>':'')+(f?'<p class="belled">'+ic('calendar',15)+'Nowy termin: '+esc(termText(f))+'</p>':'')+'<div class="two">'+btn(f?'remind:'+f.id:'refix:'+e.id,f?'Zobacz termin':'Nowy termin','ghost')+btn('fixed:'+e.id,ic('check',18)+okWord(e.t))+'</div></div>'
 }
-/** Wiersz wpisu. short: gęsta lista w Historii, gdzie rok stoi już w nagłówku miesiąca. */
-function record(e,short){
-short=short===true;const when=s=>dt(s,!short);
+/** Wiersz wpisu. look: 'rok' gęsta lista z pełną datą, 'miesiac' Historia, gdzie rok stoi już w nagłówku miesiąca. */
+function record(e,look){
+const short=look==='rok'||look==='miesiac',when=s=>dt(s,!short);
 const bell=car().rem.find(k=>k.src==='w:'+e.id);
-return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small class="meta"><span>'+(short?dt(e.date).replace(/\s\d{4}.*$/,''):dt(e.date))+(e.km?sep+loc(e.km)+' km':'')+(e.by&&!isMe(e.by)?sep+esc(personName(e.by)):'')+'</span>'+(short?stateChip(e):'')+'</small>'+(e.until?'<small>Ważne do '+when(e.until)+'</small>':'')+(bell?'<small class="belled">'+ic('bell',short?12:14)+when(bell.date)+(bell.time?', '+bell.time:'')+'</small>':'')+(short?'':stateChip(e))+(stateOf(e)==='problem'&&e.dane.prob?'<small class="prob">'+esc(e.dane.prob)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
+return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small class="meta"><span>'+(look==='miesiac'?dt(e.date).replace(/\s\d{4}.*$/,''):dt(e.date))+(e.km?sep+loc(e.km)+' km':'')+(e.by&&!isMe(e.by)?sep+'<span class="who" title="Wpis dodała ta osoba">'+ic('user',12)+esc(personName(e.by))+'</span>':'')+'</span>'+(short?stateChip(e):'')+'</small>'+(e.until?'<small>Ważne do '+when(e.until)+'</small>':'')+(bell?'<small class="belled">'+ic('bell',short?12:14)+when(bell.date)+(bell.time?', '+bell.time:'')+'</small>':'')+(short?'':stateChip(e))+(stateOf(e)==='problem'&&e.dane.prob?'<small class="prob">'+esc(e.dane.prob)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
 }
 function urgent(e,c=car()){return (e.date&&diff(e.date)<=14)||(e.km&&e.km-kmOf(c)<=500)}
 /** Jak pilny jest termin: im mniej, tym pilniejszy (dni, a kilometry przeliczone na dni). */
@@ -187,8 +187,8 @@ return '<section class="hero"><div class="view">'+photo(c)+'</div>'+btn('choose'
 btn('mileage','<span>'+ic('speed',19)+'Przebieg</span><b>'+loc(mileage())+' <em>km</em></b>','metric')+
 btn('annual','<span>'+ic('wallet',18)+'Koszty w '+yr+'</span><b>'+loc(total/100,total%100?2:0)+' <em>zł</em></b>','metric')+'</div>'+addButton()+
 '<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+btn('scan:'+c.id,badge('scan','#69f1cf')+'<span class="grow"><b>Zrób zdjęcie komunikatu</b></span>'+ic('right',18),'panel item scanbtn')+(problems(c).length?'<section class="problems">'+problems(c).map(problemCard).join('')+'</section>':'')+
-section('Ostatnie wpisy','Cała historia','page:book',sorted(c.entries).slice(0,4).map(record).join('')||empty('Brak wpisów','entry','Dodaj pierwszy wpis'))+
-section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(e=>reminder(e)).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next')+'</div>';
+section('Ostatnie wpisy','Cała historia','page:book',sorted(c.entries).slice(0,4).map(e=>record(e,'rok')).join('')||empty('Brak wpisów','entry','Dodaj pierwszy wpis'),'dense')+
+section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(e=>reminder(e)).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next dense')+'</div>';
 }
 /** Zbliżające się terminy pozostałych aut, żeby żaden nie umknął. */
 const allTermsView=()=>remAll&&cars.length>1;
@@ -206,7 +206,7 @@ function results(){
 const list=sorted(selected(histPeriod).filter(e=>(ft==='all'||e.t===ft)&&[e.title,e.note,types[e.t][0],e.km||'',e.km?loc(e.km)+' km':'',money(e.cost),e.l?loc(e.l,2)+' l':'',dt(e.date,true)].join(' ').replaceAll('\u00a0',' ').toLowerCase().includes(q.trim().toLowerCase())));
 return [...new Set(list.map(e=>e.date.slice(0,7)))].map(k=>{
 let m=new Date(k+'-01T12:00:00').toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
-return '<section class="group"><h3>'+m[0].toUpperCase()+m.slice(1)+'</h3><div class="panel">'+list.filter(e=>e.date.startsWith(k)).map(e=>record(e,true)).join('')+'</div></section>'}).join('')||empty('Brak wpisów dla wybranych kryteriów.');
+return '<section class="group"><h3>'+m[0].toUpperCase()+m.slice(1)+'</h3><div class="panel">'+list.filter(e=>e.date.startsWith(k)).map(e=>record(e,'miesiac')).join('')+'</div></section>'}).join('')||empty('Brak wpisów dla wybranych kryteriów.');
 }
 function costs(){
 const a=selected(period),total=sum(a),parts=Object.keys(types).map(t=>[t,sum(a.filter(e=>e.t===t))]).filter(v=>v[1]).sort((a,b)=>b[1]-a[1]);
