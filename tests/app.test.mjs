@@ -327,8 +327,8 @@ await step('kilka aut: Garaż z podświetleniem, Auto tylko z jednym autem, dzwo
 });
 await step('aktualizacja bez utraty danych', async () => {
   await a.tap('account'); await a.tap('checkupdate'); await a.see('Masz najnowszą wersję', '#dialog'); await a.shot('najnowsza'); await a.tap('close');
-  nextVersion = true; served = []; await a.tap('account'); await a.tap('checkupdate'); await a.see('Jest nowa wersja', '#dialog'); assert.ok(served.includes('/js/version.js') && !served.some((f) => /garaz|firebase|jspdf|app\.js/.test(f)), 'pobrano: ' + served); await Promise.all([a.p.waitForEvent('load'), a.tap('update')]);
-  await a.see('Toyota Test'); await a.tap('account'); await a.see('Wersja 9.9.9', '#dialog'); await a.tap('close');
+  nextVersion = true; served = []; await a.tap('account'); await a.tap('checkupdate'); await a.see('Jest nowa wersja: ' + VER + ' → 9.9.9', '#dialog'); await a.shot('aktualizacja'); assert.ok(served.includes('/js/version.js') && !served.some((f) => /garaz|firebase|jspdf|app\.js/.test(f)), 'pobrano: ' + served); await Promise.all([a.p.waitForEvent('load'), a.tap('update')]);
+  await a.see('Zaktualizowano: ' + VER + ' → 9.9.9', '#toast'); await a.see('Toyota Test'); await a.tap('account'); await a.see('Wersja 9.9.9', '#dialog'); await a.tap('close');
 });
 await step('wylogowanie, złe hasło, ponowne wczytanie danych', async () => {
   await a.tap('account'); await a.tap('logoutask'); await a.p.waitForSelector('#dialog button[data-a=logout]');

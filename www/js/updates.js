@@ -3,8 +3,11 @@ import { VERSION } from './version.js';
 let reg = null, notice = () => {}, reloading = false;
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 
+/** Numer i instalka z serwera, zawsze świeże. */
+const remote = async () => { const j = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json(); updates.next = j.version; updates.apk = j.apk || 0; return j.version; };
+
 export const updates = {
-  ready: false, prompt: null, apk: 0,
+  ready: false, next: '', prompt: null, apk: 0,
   async start(onReady) {
     notice = onReady;
     addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); updates.prompt = e; });
@@ -12,7 +15,7 @@ export const updates = {
     if (!('serviceWorker' in navigator)) return;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
     try { reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); } catch { return; }
-    const found = () => { if (reg.waiting && navigator.serviceWorker.controller && !updates.ready) { updates.ready = true; notice(); } };
+    const found = () => { if (reg.waiting && navigator.serviceWorker.controller && !updates.ready) { updates.ready = true; remote().catch(() => {}).finally(notice); } };
     found();
     reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', found));
     let last = Date.now();
@@ -21,7 +24,7 @@ export const updates = {
   /** Zwraca 'latest', 'pending' albo 'offline'. */
   async check() {
     let v;
-    try { const j = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json(); v = j.version; updates.apk = j.apk || 0; } catch { return 'offline'; }
+    try { v = await remote(); } catch { return 'offline'; }
     if (!reg) return newer(v, VERSION) ? 'pending' : 'latest';
     try { await reg.update(); } catch { return 'offline'; }
     if (reg.installing) await new Promise((ok) => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state !== 'installing') ok(); }); setTimeout(ok, 20000); });

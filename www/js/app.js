@@ -150,7 +150,7 @@ return '<div class="probcard">'+btn('state:'+e.id,badge(e.t,'#ffc177')+'<span cl
 function record(e,look){
 const short=look==='rok'||look==='miesiac',when=s=>dt(s,!short);
 const bell=car().rem.find(k=>k.src==='w:'+e.id);
-return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small class="meta"><span>'+(look==='miesiac'?dt(e.date).replace(/\s\d{4}.*$/,''):dt(e.date))+(e.km?sep+loc(e.km)+' km':'')+(e.by&&!isMe(e.by)?sep+'<span class="who" title="Wpis dodała ta osoba">'+ic('user',12)+esc(personName(e.by))+'</span>':'')+'</span>'+(short?stateChip(e):'')+'</small>'+(e.until?'<small>Ważne do '+when(e.until)+'</small>':'')+(bell?'<small class="belled">'+ic('bell',short?12:14)+when(bell.date)+(bell.time?', '+bell.time:'')+'</small>':'')+(short?'':stateChip(e))+(stateOf(e)==='problem'&&e.dane.prob?'<small class="prob">'+esc(e.dane.prob)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
+return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small class="meta"><span>'+(look==='miesiac'?dt(e.date).replace(/\s\d{4}.*$/,''):dt(e.date))+(e.km?sep+loc(e.km)+' km':'')+(e.by&&!isMe(e.by)?sep+'<span class="who" title="Wpis dodała ta osoba">'+ic('user',12)+esc(personName(e.by))+'</span>':'')+'</span>'+(short?stateChip(e):'')+'</small>'+(e.until?'<small>Ważne do '+when(e.until)+'</small>':'')+(bell?'<small class="belled">'+ic('bell',short?12:14)+when(bell.date)+(bell.time?', '+bell.time:'')+'</small>':'')+(short?'':stateChip(e))+(stateOf(e)==='problem'&&e.dane.prob?'<small class="prob">'+esc(e.dane.prob)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item line')
 }
 function urgent(e,c=car()){return (e.date&&diff(e.date)<=14)||(e.km&&e.km-kmOf(c)<=500)}
 /** Jak pilny jest termin: im mniej, tym pilniejszy (dni, a kilometry przeliczone na dni). */
@@ -168,7 +168,7 @@ return !byKm?(gap===0?'Dzisiaj':gap===1?'Jutro':gap===-1?'Wczoraj':(gap>0?'Za ':
 function reminder(e,c=car(),named=false,brief=false){
 const km=kmOf(c),gap=nearKm(e,km)?e.km-km:diff(e.date),hot=urgent(e,c),color=gap<0?'#ff8b89':hot?'#ffc177':'#6de7c6';
 const left=remLeft(e,km);
-return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+'</small>'+(c.plate?plate(c):''):'')+'<small>'+termHtml(e,!named)+'</small>'+(e.place&&!brief?'<small>'+esc(e.place)+'</small>':'')+(snoozed(e)?'<small class="belled">'+ic('bell',14)+'Odłożone: '+stamp(snoozed(e))+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item'+(hot?gap<0?' late':' hot':''));
+return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+'</small>'+(c.plate?plate(c):''):'')+'<small>'+termHtml(e,!named)+'</small>'+(e.place&&!brief?'<small>'+esc(e.place)+'</small>':'')+(snoozed(e)?'<small class="belled">'+ic('bell',14)+'Odłożone: '+stamp(snoozed(e))+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item line'+(hot?gap<0?' late':' hot':''));
 }
 const reminders=()=>[...car().rem].sort((a,b)=>(Number(!!urgent(b))-Number(!!urgent(a)))||((a.date&&b.date)?(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')):a.date?-1:b.date?1:a.km-b.km));
 // Powiadomienia: ile minut przed terminem. Bez godziny liczymy od 9:00 w dniu terminu.
@@ -294,6 +294,8 @@ store.commit(c,now,what) // ekran odświeży się, gdy baza potwierdzi zapis w t
 }
 const field=(label,key,value='',options='required maxlength="60"')=>'<label class="field">'+label+'<input name="'+key+'" value="'+esc(value)+'" '+options+'></label>';
 /** Nazwa w polu, które samo rośnie, więc długi tekst widać w całości. */
+/** „: 1.8.3 → 1.8.4”, gdy numer nowej wersji jest znany. */
+const fromTo=(lead='')=>updates.next&&updates.next!==VERSION?lead+' <span class="nb">'+VERSION+' → '+esc(updates.next)+'</span>':'';
 const nameField=(label,value)=>'<label class="field">'+label+'<textarea class="auto line" name="title" rows="1" required maxlength="60" enterkeyhint="done">'+esc(value)+'</textarea></label>';
 /** Starsze przeglądarki nie znają field-sizing, więc wysokość pola liczymy sami. */
 const fitText=()=>{if(!CSS.supports('field-sizing','content'))$$('dialog textarea.auto').forEach(t=>{if(!t.offsetParent)return;t.style.height='auto';t.style.height=t.scrollHeight+2+'px'})};
@@ -686,7 +688,7 @@ const row=(a,icon,title,sub='',color='#69f1cf')=>btn(a,badge(icon,color)+'<span 
 function accountSheet(){
 const u=store.me();if(!u)return;
 show('Konto i ustawienia','<div class="stack">'+btn('rename','<span class="avatar">'+esc(u.name[0].toUpperCase())+'</span><span class="grow"><b>'+esc(u.name)+'</b><small>'+esc(u.email)+'</small></span>'+ic('edit',18),'person w100')+(navigator.onLine?'':'<div class="obs"><b>Brak internetu</b>Możesz normalnie dodawać wpisy. Wyślą się same po powrocie połączenia.</div>')+
-(oldShell()?shellNotice():'')+(updates.ready?'<div class="obs"><b>Nowa wersja jest gotowa</b>Aktualizacja nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz'):'')+'<div class="panel">'+
+(oldShell()?shellNotice():'')+(updates.ready?'<div class="obs"><b>Nowa wersja jest gotowa'+fromTo(':')+'</b>Aktualizacja nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz'):'')+'<div class="panel">'+
 (droidVersion>1?row('notify','bell','Powiadomienia','Wizyty i zbliżające się terminy')+row('widgets','home','Widgety na ekranie','Jak je dodać'):'')+row('install','phone','Ikona na ekranie telefonu',droid?'Aplikacja jest zainstalowana':'Aplikacja na Androida (APK) i iPhone’a')+row('appqr','qr','Kod QR aplikacji','Do otwarcia na innym telefonie')+row('aikey','scan','Sztuczna inteligencja (AI)','Modele, limity i kto ma dostęp')+row('backup','backup','Kopia zapasowa','Zapis do pliku i wczytanie')+row('checkupdate','restore','Sprawdź aktualizacje','Wersja '+VERSION+(droid?' · instalka nr '+(droidVersion||1):''))+row('changelog','list','Historia aktualizacji')+row('changepass','lock','Zmień hasło','Wyślemy link na Twój e-mail')+row('info','shield','Ochrona danych')+
 row('logoutask','exit','Wyloguj','','#ffc177')+row('delaccount','trash','Usuń konto','','#ff8b89')+'</div></div>')
 }
@@ -695,8 +697,8 @@ async function checkUpdate(){
 show('Aktualizacje','<div class="empty">Sprawdzam…</div>');const mark=$('.sheetbody'),v=await updates.check();if(!mark.isConnected)return;
 const now='<p class="caption">Wersja aplikacji: '+VERSION+(droid?'<br>Instalka na tym telefonie: nr '+(droidVersion||1)+(oldShell()?', najnowsza: nr '+APK_VERSION:'')+'<br>To dwa osobne numery. Aplikacja aktualizuje się często, a instalka tylko wtedy, gdy dochodzi nowa funkcja telefonu.':'')+'</p>';
 if(v==='offline')return show('Aktualizacje','<div class="stack"><div class="obs"><b>Brak internetu</b>Połącz się z siecią i sprawdź ponownie.</div>'+now+btn('account','Wróć','ghost')+'</div>');
-if(updates.ready)return show('Aktualizacje','<div class="stack"><div class="obs"><b>Jest nowa wersja</b>Aktualizacja trwa chwilę i nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz')+now+'</div>');
-if(v==='pending')return show('Aktualizacje','<div class="stack"><div class="obs"><b>Pobieram nową wersję</b>Za chwilę będzie gotowa.</div>'+btn('checkupdate','Sprawdź ponownie')+'</div>');
+if(updates.ready)return show('Aktualizacje','<div class="stack"><div class="obs"><b>Jest nowa wersja'+fromTo(':')+'</b>Aktualizacja trwa chwilę i nie zmienia Twoich danych.</div>'+btn('update','Zaktualizuj teraz')+now+'</div>');
+if(v==='pending')return show('Aktualizacje','<div class="stack"><div class="obs"><b>Pobieram nową wersję'+fromTo(':')+'</b>Za chwilę będzie gotowa.</div>'+btn('checkupdate','Sprawdź ponownie')+'</div>');
 if(oldShell())return show('Aktualizacje','<div class="stack">'+shellNotice()+now+'</div>');
 show('Aktualizacje','<div class="stack"><div class="obs good">'+ic('check',26)+'<div><b>Masz najnowszą wersję</b>Nie ma nic do zaktualizowania.</div></div>'+now+btn('account','Gotowe','ghost')+'</div>')
 }
@@ -965,5 +967,6 @@ addEventListener('hashchange',()=>{const m=location.hash.match(/^#dolacz-([A-Za-
 for(const n of ['online','offline'])addEventListener(n,()=>{if(signed&&ready)header()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){leftAt=Date.now();return}if(!signed||!ready)return;if(cars.length&&leftAt&&Date.now()-leftAt>15000&&Date.now()-routedAt>3000)goHome();else if(day()!==today)refresh()});
 if(droidVersion>1)toDroid({type:'start'}).then(d=>{if(d&&typeof d==='object')window.autoOpen(d)});
-updates.start(()=>{if(signed&&ready)header();notify('Jest nowa wersja. Zaktualizujesz ją w „Konto”.')});
+updates.start(()=>{if(signed&&ready)header();notify('Jest nowa wersja'+(updates.next?': '+VERSION+' → '+updates.next:'')+'. Zaktualizujesz ją w „Konto”.')});
+const lastVersion=localGet('wersja');if(lastVersion!==VERSION){localSet('wersja',VERSION);if(lastVersion)setTimeout(()=>notify('Zaktualizowano: '+lastVersion+' → '+VERSION),1500)}
 render();
