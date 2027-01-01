@@ -1,5 +1,12 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.8.0", date: "2027-01-01", changes: [
+    "Przypomnienie możesz odłożyć, anulować albo oznaczyć jako wykonane.",
+    "Naprawy mają stan: Naprawione albo Problem. Nierozwiązany problem widać na ekranie auta i w Garażu.",
+    "Wykonanie można cofnąć: plan wraca z tą samą datą i opisem.",
+    "Formularze podzielone na sekcje: Co, Kiedy i ile, Stan, Przypomnienie.",
+    "Poprawka: opis i koszt wpisane w planie nie giną i przechodzą do wpisu."
+  ] },
   { version: "1.7.2", date: "2026-12-28", changes: [
     "Przypomnienie we wpisie liczy się od terminu, który wpisałeś: wybierasz tylko, ile wcześniej, i widzisz konkretne dni.",
     "Na ekranie auta data terminu jest w drugim wierszu.",

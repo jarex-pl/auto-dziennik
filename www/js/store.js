@@ -9,8 +9,8 @@ const random = (n, abc) => {
   return out;
 };
 export const newId = () => random(20, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789');
-const ENTRY = ['t', 'title', 'date', 'km', 'cost', 'l', 'until', 'next', 'note'];
-const TERM = ['t', 'title', 'date', 'km', 'src', 'time', 'place', 'notify'];
+const ENTRY = ['t', 'title', 'date', 'km', 'cost', 'l', 'until', 'next', 'note', 'dane'];
+const TERM = ['t', 'title', 'date', 'km', 'src', 'time', 'place', 'notify', 'dane'];
 const only = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const same = (a, b, keys) => JSON.stringify(only(a, keys)) === JSON.stringify(only(b, keys));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -286,8 +286,9 @@ export function importCars(list) {
     if (c.vin) saveVin(id, c.vin).catch(() => {});
     const map = new Map(c.entries.map((e) => [e.id, newId()]));
     const empty = { id, km: c.km, oil: null, entries: [], rem: [] };
-    const entries = c.entries.map((e) => ({ ...e, id: map.get(e.id), by: undefined }));
+    const terms = new Map(c.rem.map((r) => [r.id, newId()])), fix = (x) => { if (!x.dane) return x; const d = { ...x.dane }; if (d.fix) { d.fix = map.get(d.fix); if (!d.fix) delete d.fix; } if (d.plan) d.plan = { ...d.plan, id: newId(), src: undefined }; return { ...x, dane: JSON.parse(JSON.stringify(d)) }; };
+    const entries = c.entries.map((e) => fix({ ...e, id: map.get(e.id), by: undefined }));
     for (let i = 0; i < entries.length; i += 200) commit(empty, { ...empty, entries: entries.slice(i, i + 200) }, 'wczytano kopię zapasową');
-    commit(empty, { ...empty, oil: c.oil || null, rem: c.rem.map((r) => ({ ...r, id: newId(), ...(r.src ? { src: r.src.startsWith('w:') ? 'w:' + (map.get(r.src.slice(2)) || newId()) : map.get(r.src) } : {}) })) }, 'wczytano terminy z kopii');
+    commit(empty, { ...empty, oil: c.oil || null, rem: c.rem.map((r) => fix({ ...r, id: terms.get(r.id), ...(r.src ? { src: r.src.startsWith('w:') ? 'w:' + (map.get(r.src.slice(2)) || newId()) : map.get(r.src) } : {}) })) }, 'wczytano terminy z kopii');
   }
 }

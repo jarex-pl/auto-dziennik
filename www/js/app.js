@@ -45,7 +45,7 @@ const paths={
  qr:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H17V17H14ZM21 14V17M17 21H21V20M14 21V20',
  exit:'M9 21H5Q3 21 3 19V5Q3 3 5 3H9M16 17L21 12 16 7M21 12H9',
  dots:'M12 5V5.100M12 12V12.100M12 19V19.100',right:'M9 6L15 12 9 18',
- minus:'M5 12H19',copy:'M10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19V10Q8 8 10 8ZM4.500 16Q3 16 3 14V5Q3 3 5 3H14Q16 3 16 4.500',out:'M14 4H20V10M20 4L11 13M18 14V18Q18 20 16 20H6Q4 20 4 18V8Q4 6 6 6H10',
+ minus:'M5 12H19',clock:'M12 7V12L15 14M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12Z',undo:'M9 14L4 9L9 4M4 9H14A6 6 0 0 1 14 21H11',copy:'M10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19V10Q8 8 10 8ZM4.500 16Q3 16 3 14V5Q3 3 5 3H14Q16 3 16 4.500',out:'M14 4H20V10M20 4L11 13M18 14V18Q18 20 16 20H6Q4 20 4 18V8Q4 6 6 6H10',
  scan:'M3 8V5Q3 3 5 3H8M16 3H19Q21 3 21 5V8M21 16V19Q21 21 19 21H16M8 21H5Q3 21 3 19V16M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12Z',
  photo:'M3 5Q3 3 5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19ZM3 17L9 11 14 16 16 14 21 19M17 8A1.5 1.5 0 1 1 14 8A1.5 1.5 0 1 1 17 8Z'
 };
@@ -135,9 +135,20 @@ $$('.navbtn.active').forEach(el=>el.setAttribute('aria-current','page'));
 }
 const sep='<span class="sep">·</span>';
 const isMe=u=>u===store.me()?.uid,personName=(u,c=car())=>c?.people.find(p=>p.uid===u)?.name||'była osoba';
+/** Dodatkowe dane wpisu i terminu (stan, opis, odłożenie). null usuwa pole. */
+function put(o,patch){const d={...o.dane,...patch};for(const k in d)if(d[k]===null||d[k]===''||d[k]===undefined)delete d[k];if(Object.keys(d).length)o.dane=d;else delete o.dane}
+const fixTypes=['wrench','warn','tire','other'],stateOf=e=>e.dane?.stan||'',okWord=t=>t==='warn'?'Naprawione':'Wykonane';
+const stateChip=e=>{const x=stateOf(e);return x?'<span class="state '+x+'">'+ic(x==='ok'?'check':x==='problem'?'warn':'clock',14)+(x==='ok'?okWord(e.t):x==='problem'?'Problem':'Ciąg dalszy')+'</span>':''};
+const problems=c=>sorted(c.entries).filter(e=>stateOf(e)==='problem'),fixTerm=(e,c=car())=>c.rem.find(k=>k.dane?.fix===e.id);
+const snoozed=e=>e.dane?.odloz>Date.now()?e.dane.odloz:0,stamp=t=>{const d=new Date(t);return (dateStr(d)===today?'dziś':dateStr(d)===day(1)?'jutro':dt(dateStr(d)))+', '+d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})};
+/** Nierozwiązany problem na ekranie auta. */
+function problemCard(e){
+const f=fixTerm(e);
+return '<div class="probcard">'+btn('state:'+e.id,badge(e.t,'#ffc177')+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+dt(e.date)+(e.cost?sep+money(e.cost):'')+'</small></span>'+stateChip(e),'item')+(e.dane.prob?'<p>'+esc(e.dane.prob)+'</p>':'')+(f?'<p class="belled">'+ic('calendar',15)+'Nowy termin: '+esc(termText(f))+'</p>':'')+'<div class="two">'+btn(f?'remind:'+f.id:'refix:'+e.id,f?'Zobacz termin':'Nowy termin','ghost')+btn('fixed:'+e.id,ic('check',18)+okWord(e.t))+'</div></div>'
+}
 function record(e){
 const bell=car().rem.find(k=>k.src==='w:'+e.id);
-return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+dt(e.date)+(e.km?sep+loc(e.km)+' km':'')+(e.by&&!isMe(e.by)?sep+esc(personName(e.by)):'')+'</small>'+(e.until?'<small>Ważne do '+dt(e.until,true)+'</small>':'')+(bell?'<small class="belled">'+ic('bell',14)+dt(bell.date,true)+(bell.time?', '+bell.time:'')+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
+return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+dt(e.date)+(e.km?sep+loc(e.km)+' km':'')+(e.by&&!isMe(e.by)?sep+esc(personName(e.by)):'')+'</small>'+(e.until?'<small>Ważne do '+dt(e.until,true)+'</small>':'')+(bell?'<small class="belled">'+ic('bell',14)+dt(bell.date,true)+(bell.time?', '+bell.time:'')+'</small>':'')+stateChip(e)+(stateOf(e)==='problem'&&e.dane.prob?'<small class="prob">'+esc(e.dane.prob)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
 }
 function urgent(e,c=car()){return (e.date&&diff(e.date)<=14)||(e.km&&e.km-kmOf(c)<=500)}
 /** Jak pilny jest termin: im mniej, tym pilniejszy (dni, a kilometry przeliczone na dni). */
@@ -146,7 +157,7 @@ const allTerms=()=>cars.flatMap(c=>c.rem.map(e=>({e,c}))).sort((a,b)=>pressure(a
 const nearKm=(e,km)=>!e.date||(!!e.km&&(e.km-km)/10000<diff(e.date)/365);
 const termText=e=>e.time?dt(e.date,true)+', '+e.time:e.date&&e.km?'Do '+dt(e.date)+' lub '+loc(e.km)+' km':e.date?termWord(e.t)+dt(e.date,true):'Do '+loc(e.km)+' km';
 /** Termin na ekranie auta: słowo w pierwszym wierszu, data w drugim. Data nigdy nie łamie się w połowie. */
-const termHtml=(e,split)=>{const gap=split?'<br>':' ',nb=x=>'<span class="nb">'+x+'</span>';return e.time||!e.date?nb(termText(e)):e.km?nb('Do '+dt(e.date))+gap+nb('lub '+loc(e.km)+' km'):termWord(e.t).trim()+gap+nb(dt(e.date,true))};
+const termHtml=(e,split)=>{const gap=split?'<br>':' ',nb=x=>'<span class="nb">'+x+'</span>';return e.time?(split&&!manual(e)?'Zaplanowane<br>':'')+nb(termText(e)):!e.date?nb(termText(e)):e.km?nb('Do '+dt(e.date))+gap+nb('lub '+loc(e.km)+' km'):termWord(e.t).trim()+gap+nb(dt(e.date,true))};
 const termWord=t=>untilTypes.includes(t)?'Ważne do ':'Do ';
 function remLeft(e,km=mileage()){
 const byKm=nearKm(e,km),gap=byKm?e.km-km:diff(e.date);
@@ -155,13 +166,13 @@ return !byKm?(gap===0?'Dzisiaj':gap===1?'Jutro':gap===-1?'Wczoraj':(gap>0?'Za ':
 function reminder(e,c=car(),named=false,brief=false){
 const km=kmOf(c),gap=nearKm(e,km)?e.km-km:diff(e.date),hot=urgent(e,c),color=gap<0?'#ff8b89':hot?'#ffc177':'#6de7c6';
 const left=remLeft(e,km);
-return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+'</small>'+(c.plate?plate(c):''):'')+'<small>'+termHtml(e,!named)+'</small>'+(e.place&&!brief?'<small>'+esc(e.place)+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item'+(hot?gap<0?' late':' hot':''));
+return btn('remind:'+e.id+':'+c.id,badge(e.t,color)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b>'+(named?'<small class="which">'+esc(c.name)+'</small>'+(c.plate?plate(c):''):'')+'<small>'+termHtml(e,!named)+'</small>'+(e.place&&!brief?'<small>'+esc(e.place)+'</small>':'')+(snoozed(e)?'<small class="belled">'+ic('bell',14)+'Odłożone: '+stamp(snoozed(e))+'</small>':'')+'</span><span class="timeleft" style="--c:'+color+'">'+left+'</span>','item'+(hot?gap<0?' late':' hot':''));
 }
 const reminders=()=>[...car().rem].sort((a,b)=>(Number(!!urgent(b))-Number(!!urgent(a)))||((a.date&&b.date)?(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')):a.date?-1:b.date?1:a.km-b.km));
 // Powiadomienia: ile minut przed terminem. Bez godziny liczymy od 9:00 w dniu terminu.
 const NOTIFY={timed:[[0,'O tej godzinie'],[30,'30 minut'],[60,'1 godzina'],[120,'2 godziny'],[1440,'1 dzień'],[2880,'2 dni'],[10080,'7 dni']],day:[[0,'Tego dnia'],[1440,'1 dzień'],[10080,'7 dni'],[20160,'14 dni'],[43200,'30 dni']]};
 const defaultNotify=e=>e.time?[1440,60]:[10080,1440],notifyOf=e=>e.date?(e.notify||defaultNotify(e)):[];
-const notifyText=n=>{const l=n.map(m=>[...NOTIFY.day,...NOTIFY.timed].find(x=>x[0]===m)?.[1]||m+' minut').map(x=>x[0].toLowerCase()+x.slice(1));return n.length===1&&n[0]===0?'tego dnia':(l.length>1?l.slice(0,-1).join(', ')+' i '+l.at(-1):l[0])+' wcześniej'};
+const notifyText=n=>{const l=n.map(m=>[...NOTIFY.day,...NOTIFY.timed].find(x=>x[0]===m)?.[1]||m+' minut').map(x=>x[0].toLowerCase()+x.slice(1).replace('godzina','godzinę'));return n.length===1&&n[0]===0?'tego dnia':(l.length>1?l.slice(0,-1).join(', ')+' i '+l.at(-1):l[0])+' wcześniej'};
 const termAt=e=>new Date(e.date+'T'+(e.time||'09:00')+':00').getTime();
 function empty(s,action,title){return '<div class="empty">'+s+(action?btn(action,ic('plus',17)+title,'txtbtn'):'')+'</div>'}
 function section(title,link,act,body,cls=''){return '<section class="'+cls+'"><div class="sectiontop"><h2>'+title+'</h2>'+btn(act,link,'txtbtn')+'</div><div class="panel">'+body+'</div></section>'}
@@ -173,7 +184,7 @@ const c=car(), yr=String(year),total=sum(selected(yr));
 return '<section class="hero"><div class="view">'+photo(c)+'</div>'+btn('choose','<h1>'+esc(c.name)+'</h1>'+ic('down',25),'switch')+'<div class="model"><span>'+esc(c.engine)+(c.engine?sep:'')+c.year+'</span>'+(c.plate?btn('editcar:'+c.id,plate(c),'platebtn','Numer rejestracyjny '+c.plate+', edytuj'):btn('editcar:'+c.id,ic('plus',15)+'Dodaj nr rejestracyjny','addplate'))+'</div>'+(c.vin?btn('vin','<span>VIN</span><b>'+esc(c.vin)+'</b>'+ic('copy',17),'vinbar','Numer VIN '+c.vin+', kopiuj'):btn('editcar:'+c.id+':vin','<span>VIN</span><i>Dodaj numer</i>'+ic('plus',17),'vinbar'))+'<div class="metrics">'+
 btn('mileage','<span>'+ic('speed',19)+'Przebieg</span><b>'+loc(mileage())+' <em>km</em></b>','metric')+
 btn('annual','<span>'+ic('wallet',18)+'Koszty w '+yr+'</span><b>'+loc(total/100,total%100?2:0)+' <em>zł</em></b>','metric')+'</div>'+addButton()+
-'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+btn('scan:'+c.id,badge('scan','#69f1cf')+'<span class="grow"><b>Zrób zdjęcie komunikatu</b></span>'+ic('right',18),'panel item scanbtn')+
+'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+btn('scan:'+c.id,badge('scan','#69f1cf')+'<span class="grow"><b>Zrób zdjęcie komunikatu</b></span>'+ic('right',18),'panel item scanbtn')+(problems(c).length?'<section class="problems">'+problems(c).map(problemCard).join('')+'</section>':'')+
 section('Ostatnie wpisy','Cała historia','page:book',sorted(c.entries).slice(0,4).map(record).join('')||empty('Brak wpisów','entry','Dodaj pierwszy wpis'))+
 section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(e=>reminder(e)).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next')+'</div>';
 }
@@ -205,9 +216,10 @@ btn('report',ic('pdf',20)+'Raport PDF','ghost w100')+section('Wydatki','Historia
 }
 /** Jeden wiersz statusu na karcie auta: co się zbliża albo co będzie następne. */
 function carStatus(c){
-const km=kmOf(c),l=[...c.rem].sort((a,b)=>pressure(a,c)-pressure(b,c)),hot=l.filter(e=>urgent(e,c));
-if(!l.length)return btn('remindfor:'+c.id,ic('bell',17)+'<span class="grow">Brak terminów</span><span class="add">Dodaj</span>','cc-row');
-return (hot.length?hot.slice(0,2):l.slice(0,1)).map(e=>btn('remind:'+e.id+':'+c.id,ic(e.t,17)+'<span class="grow ell">'+esc(e.title)+(e.time?' · '+e.time:'')+'</span><b>'+remLeft(e,km)+'</b>','cc-row'+(urgent(e,c)?' hot':''))).join('')+(hot.length>2?btn('remcar:'+c.id,'<span class="grow">Jeszcze '+plural(hot.length-2,'termin','terminy','terminów')+'</span>'+ic('right',16),'cc-row hot'):'')
+const km=kmOf(c),l=[...c.rem].sort((a,b)=>pressure(a,c)-pressure(b,c)),hot=l.filter(e=>urgent(e,c)),bad=problems(c);
+const wrong=bad.length?btn('state:'+bad[0].id+':'+c.id,ic('warn',17)+'<span class="grow ell">'+esc(bad[0].title)+'</span><b>'+(bad.length>1?'Problemy: '+bad.length:'Problem')+'</b>','cc-row hot'):'';
+if(!l.length)return wrong||btn('remindfor:'+c.id,ic('bell',17)+'<span class="grow">Brak terminów</span><span class="add">Dodaj</span>','cc-row');
+return wrong+(hot.length?hot.slice(0,2):l.slice(0,1)).map(e=>btn('remind:'+e.id+':'+c.id,ic(e.t,17)+'<span class="grow ell">'+esc(e.title)+(e.time?' · '+e.time:'')+'</span><b>'+remLeft(e,km)+'</b>','cc-row'+(urgent(e,c)?' hot':''))).join('')+(hot.length>2?btn('remcar:'+c.id,'<span class="grow">Jeszcze '+plural(hot.length-2,'termin','terminy','terminów')+'</span>'+ic('right',16),'cc-row hot'):'')
 }
 function garagePage(){
 const list=cars.map((c,i)=>({c,i,p:Math.min(...c.rem.filter(e=>urgent(e,c)).map(e=>pressure(e,c)),1e9)})).sort((a,b)=>a.p-b.p||a.i-b.i),hot=list.filter(x=>x.p<1e9).length;
@@ -303,31 +315,39 @@ if(!e.next){c.rem=c.rem.filter(r=>r!==mine);return}
 if(mine&&old&&old.date===e.date&&old.km===e.km&&old.next?.m===e.next.m&&old.next?.km===e.next.km)return;
 if(c.entries.some(x=>x.id!==e.id&&isOil(x.t,x.title)&&(x.date>e.date||x.date===e.date&&x.km>e.km))){c.rem=c.rem.filter(r=>r!==mine);return}
 const same=c.rem.find(r=>!manual(r)&&isOil(r.t,r.title));
-c.rem=[...c.rem.filter(r=>r!==mine&&(manual(r)||!isOil(r.t,r.title))),{id:mine?.id||same?.id||store.newId(),t:'wrench',title:'Wymiana oleju',...oilTerm(e,kmOf(c)),src:e.id,...((mine||same)?.notify?{notify:(mine||same).notify}:{})}]
+c.rem=[...c.rem.filter(r=>r!==mine&&(manual(r)||!isOil(r.t,r.title))),{id:mine?.id||same?.id||store.newId(),t:'wrench',title:'Wymiana oleju',...oilTerm(e,kmOf(c)),src:e.id,...keepNotify(mine||same)}]
 }
+/** Własne ustawienie przypomnień przechodzi na następny termin. Wyłączone tylko raz (Anuluj) nie wycisza kolejnych lat. */
+const keepNotify=(r,date)=>r?.notify&&(r.notify.length||r.date===date)?{notify:r.notify}:{};
 function linkTerm(c,e,old){
 if(isOil(e.t,e.title)||old?.next)return linkOil(c,e,old);
 const mine=c.rem.find(r=>r.src===e.id),same=c.rem.find(r=>r.src!==e.id&&!manual(r)&&r.date&&r.t===e.t&&r.title.toLowerCase()===e.title.toLowerCase());
 if(!e.until){c.rem=c.rem.filter(r=>r!==mine);return}
 if(same&&same.date>e.until){c.rem=c.rem.filter(r=>r!==mine);return}
-c.rem=[...c.rem.filter(r=>r!==mine&&r!==same),{id:mine?.id||same?.id||store.newId(),t:e.t,title:e.title,date:e.until,src:e.id,...((mine||same)?.notify?{notify:(mine||same).notify}:{})}]
+c.rem=[...c.rem.filter(r=>r!==mine&&r!==same),{id:mine?.id||same?.id||store.newId(),t:e.t,title:e.title,date:e.until,src:e.id,...keepNotify(mine||same,e.until),...(mine?.dane&&mine.date===e.until?{dane:mine.dane}:{})}]
 }
 function validUntil(date,t){
 if(!date||!['shield','calendar'].includes(t))return '';
 const d=new Date(date+'T12:00:00');d.setFullYear(d.getFullYear()+1);if(t==='shield')d.setDate(d.getDate()-1);return dateStr(d)
 }
+/** Sekcja formularza z nagłówkiem. */
+const sec=(icon,title,html,id='')=>'<section class="sec"'+(id?' id="'+id+'"':'')+'><h3>'+ic(icon,18)+title+'</h3>'+html+'</section>';
 function entryForm(id,pre=null){
 id||=null;const old=car().entries.find(e=>e.id===id), t=old?.t||pre?.t||'wrench';
-form(old?'Edytuj wpis':'Dodaj wpis',(!old&&!pre?btn('scandoc',ic('scan',20)+'Wypełnij ze zdjęcia dokumentu','ghost'):'')+picks(t)+field('Nazwa wpisu','title',old?.title||pre?.title||types[t][2])+
-two(field('<span id="dateLabel">'+(dateLabel[t]||'Data')+'</span>','date',old?.date||(pre?.date<=today?pre.date:'')||today,'type="date" min="1900-01-01" max="2200-01-01" required'),field('Przebieg (km)','km',old?.km?loc(old.km):pre?.km||'','inputmode="numeric" data-num="int" maxlength="9" placeholder="Opcjonalnie"'))+'<p class="caption tight" id="kmInfo">Teraz auto ma '+loc(mileage())+' km. Wyższa liczba we wpisie zaktualizuje licznik.</p><div class="obs" id="planBox" hidden><b>To plan na przyszłość</b>Zapiszemy go w Terminach i przypomnimy. Po wizycie jednym dotknięciem zrobisz z niego wpis.'+field('Godzina','planTime','10:00','type="time"')+'</div>'+
-'<div class="two">'+field('Koszt (zł)','cost',old?loc(old.cost/100,2):pre?.cost??'',decimal+' placeholder="0,00" required')+'<div id="litres" '+(t==='fuel'?'':'hidden')+'>'+field('Ilość (l)','l',old?.l?String(old.l).replace('.',','):pre?.l||'',decimal+' placeholder="Opcjonalnie"')+'</div><div id="untilBox" '+(untilTypes.includes(t)?'':'hidden')+'>'+field('Ważne do','until',old?.until||pre?.until||'','type="date" min="1900-01-01" max="2200-01-01"')+'</div></div>'+
-'<div class="oilbox" id="oilBox" hidden><label class="check"><input type="checkbox" name="oilOn" '+(!old||old.next?'checked':'')+'>Przypomnij o kolejnej wymianie</label><div id="oilFields">'+two(field('Za ile miesięcy','oilM',old?.next?(old.next.m||''):car().oil?.m??12,'inputmode="numeric" data-num="int" maxlength="3"'),field('Za ile km','oilKm',old?.next?(old.next.km?loc(old.next.km):''):loc(car().oil?.km??10000),'inputmode="numeric" data-num="int" maxlength="7"'))+'<p class="caption" id="oilInfo"></p></div></div>'+
-btn('bell',ic('bell',20)+'<span id="bellText">Ustaw przypomnienie</span>','ghost bellbtn')+'<label class="field">Notatka<textarea name="note" placeholder="Warsztat, części lub dodatkowe informacje" maxlength="800">'+esc(old?.note??pre?.note)+'</textarea></label>'+(old&&car().people.length>1?'<p class="caption">Dodane przez: '+esc(isMe(old.by)?'Ciebie':personName(old.by))+'</p>':''),d=>{
+const firstDate=old?.date||(pre?.date&&(pre.date<=today||pre.plan)?pre.date:'')||today;
+form(old?'Edytuj wpis':pre?.plan?'Nowy termin':pre?.term?'Wykonane':'Dodaj wpis',(!old&&!pre?btn('scandoc',ic('scan',20)+'Wypełnij ze zdjęcia dokumentu','ghost'):'')+
+sec('edit','Co',(pre?.term||pre?.plan?'<input type="hidden" name="t" value="'+t+'">':picks(t))+field('Nazwa wpisu','title',old?.title||pre?.title||types[t][2])+'<label class="field">Opis<textarea name="note" placeholder="Warsztat, części lub dodatkowe informacje" maxlength="800">'+esc(old?.note??pre?.note)+'</textarea></label>')+
+sec('calendar','Kiedy i ile',two(field('<span id="dateLabel">'+(dateLabel[t]||'Data')+'</span>','date',firstDate,'type="date" min="1900-01-01" max="2200-01-01" required'),'<div id="kmBox">'+field('Przebieg (km)','km',old?.km?loc(old.km):pre?.km||'','inputmode="numeric" data-num="int" maxlength="9" placeholder="Opcjonalnie"')+'</div><div id="planBox" hidden>'+field('Godzina','planTime',pre?.time||'10:00','type="time"')+'</div>')+'<p class="caption tight" id="kmInfo">Teraz auto ma '+loc(mileage())+' km. Wyższa liczba we wpisie zaktualizuje licznik.</p><p class="caption tight" id="planInfo" hidden>To plan na przyszłość. Znajdziesz go w Terminach.</p>'+
+'<div class="two"><label class="field"><span id="costLabel">Koszt (zł)</span><input name="cost" value="'+esc(old?loc(old.cost/100,2):pre?.cost??'')+'" '+decimal+' placeholder="0,00" required></label><div id="litres" '+(t==='fuel'?'':'hidden')+'>'+field('Ilość (l)','l',old?.l?String(old.l).replace('.',','):pre?.l||'',decimal+' placeholder="Opcjonalnie"')+'</div><div id="untilBox" '+(untilTypes.includes(t)?'':'hidden')+'>'+field('Ważne do','until',old?.until||pre?.until||'','type="date" min="1900-01-01" max="2200-01-01"')+'</div></div>')+
+sec('check','Stan','<div class="wrap states"><button type="button" class="chip" data-s="ok"></button><button type="button" class="chip" data-s="problem">Jest problem</button></div><label class="field" id="probBox" hidden>Co jest nie tak?<textarea name="prob" rows="2" maxlength="200" placeholder="np. kontrolka wróciła po 2 dniach">'+esc(pre?.prob??old?.dane?.prob)+'</textarea></label>','stateBox')+
+sec('bell','Przypomnienie','<div id="oilBox" hidden><label class="check"><input type="checkbox" name="oilOn" '+(!old||old.next?'checked':'')+'>Przypomnij o kolejnej wymianie</label><div id="oilFields">'+two(field('Za ile miesięcy','oilM',old?.next?(old.next.m||''):car().oil?.m??12,'inputmode="numeric" data-num="int" maxlength="3"'),field('Za ile km','oilKm',old?.next?(old.next.km?loc(old.next.km):''):loc(car().oil?.km??10000),'inputmode="numeric" data-num="int" maxlength="7"'))+'<p class="caption" id="oilInfo"></p></div></div>'+btn('bell',ic('bell',20)+'<span id="bellText">Ustaw przypomnienie</span>','ghost bellbtn'))+
+(old&&car().people.length>1?'<p class="caption">Dodane przez: '+esc(isMe(old.by)?'Ciebie':personName(old.by))+'</p>':''),d=>{
 if(!d.title)return error('Uzupełnij nazwę wpisu.');
 if(d.date>today){
 if(old)return error('Ten wpis już się odbył, więc data nie może być w przyszłości. Zaplanuj nowy termin.');
-const e={id:store.newId(),t:d.t,title:d.title,date:d.date,time:d.planTime||'10:00',...(d.note?{place:d.note.slice(0,80)}:{})},n=ahead??defaultNotify(e);if(JSON.stringify(n)!==JSON.stringify(defaultNotify(e)))e.notify=n;
-change('nowy termin: '+e.title,c=>{c.rem=[...c.rem.filter(k=>k.id!==pre?.term),e]});page='rem';remAll=false;done('Zaplanowano w Terminach',true);if(n.length)askNotify();return
+const was=car().rem.find(k=>k.id===pre?.term),fix=pre?.fix||was?.dane?.fix,e={id:pre?.term||store.newId(),t:d.t,title:d.title,date:d.date,time:d.planTime||'10:00',...(was?.place?{place:was.place}:{})};put(e,{opis:d.note||null,koszt:d.cost?Math.round(readDec(d.cost)*100):null,fix:fix||null});
+const n=ahead??defaultNotify(e);if(JSON.stringify(n)!==JSON.stringify(defaultNotify(e)))e.notify=n;
+change('nowy termin: '+e.title,c=>{c.rem=[...c.rem.filter(k=>k.id!==e.id),e]});page='rem';remAll=false;done('Zaplanowano w Terminach',true);if(n.length)askNotify();return
 }
 const km=+d.km||0;
 const rest=car().entries.filter(e=>e.id!==id);
@@ -340,14 +360,25 @@ if(until&&until<d.date)return error('Data „Ważne do” nie może być wcześn
 if(d.t==='fuel'&&d.l&&readDec(d.l)<=0)return error('Liczba litrów powinna być większa od zera.');
 let next=null;
 if(isOil(d.t,d.title)&&d.oilOn){next={m:+d.oilM||0,km:+d.oilKm||0};if(!next.m&&!next.km)return error('Podaj, za ile miesięcy lub kilometrów wymienić olej.')}
-const row={next,by:old?.by||store.me().uid,at:old?.at||Date.now(),id:old?.id||store.newId(),t:d.t,title:d.title,km,date:d.date,cost:Math.round(readDec(d.cost)*100),l:d.t==='fuel'&&d.l?readDec(d.l):null,until,note:d.note};
-change((old?'zmiana wpisu: ':'nowy wpis: ')+row.title,c=>{c.entries=[...rest,row];if(next)c.oil=next;if(pre?.term)c.rem=c.rem.filter(k=>k.id!==pre.term);linkTerm(c,row,old);
+const row={next,by:old?.by||store.me().uid,at:old?.at||Date.now(),id:old?.id||store.newId(),t:d.t,title:d.title,km,date:d.date,cost:Math.round(readDec(d.cost)*100),l:d.t==='fuel'&&d.l?readDec(d.l):null,until,note:d.note,...(old?.dane?{dane:old.dane}:{})};
+const can=fixTypes.includes(d.t);if(can&&stan==='problem'&&!d.prob)return error('Napisz krótko, co jest nie tak.');
+const task=car().rem.find(k=>k.id===pre?.term),fix=pre?.fix||task?.dane?.fix||old?.dane?.fix;
+put(row,{stan:can?stan||(stateOf(old||{})==='dalej'?'dalej':null):null,prob:can&&(stan==='problem'||old?.dane?.prob)?d.prob:null,...(task?{plan:JSON.parse(JSON.stringify(task))}:{}),fix:fix||null});
+change((old?'zmiana wpisu: ':'nowy wpis: ')+row.title,c=>{c.entries=[...c.entries.filter(k=>k.id!==row.id),row];if(next)c.oil=next;if(pre?.term)c.rem=c.rem.filter(k=>k.id!==pre.term);linkTerm(c,row,old);
+if(!old&&fix){const e=c.entries.find(k=>k.id===fix);if(e)put(e,{stan:stan==='problem'?'dalej':'ok'});c.rem.forEach(k=>{if(k.dane?.fix===fix)put(k,{fix:null})})}
 if(aheadSet){const m=c.rem.find(k=>k.src===row.id);if(m){delete m.notify;if(JSON.stringify(ahead)!==JSON.stringify(defaultNotify(m)))m.notify=ahead;c.rem=c.rem.filter(k=>k.src!=='w:'+row.id)}}
 else if(bellSet){const m=c.rem.find(k=>k.src==='w:'+row.id);c.rem=c.rem.filter(k=>k!==m);if(bell){const e={id:m?.id||store.newId(),t:row.t,title:row.title,date:bell.date,src:'w:'+row.id,...(bell.time?{time:bell.time}:{})};if(JSON.stringify(bell.notify)!==JSON.stringify(defaultNotify(e)))e.notify=bell.notify;c.rem.push(e)}}});
 if(aheadSet?ahead.length:bellSet&&bell)askNotify();
 if(!old){page='book';ft='all';q='';histPeriod='all'}done('Zapisano wpis',!old)
 },old?'Zapisz zmiany':'Zapisz wpis',old?'delete:entries:'+id:'');
 const f=$('dialog form').elements,linked=old&&car().rem.find(k=>k.src==='w:'+old.id);let auto=!old?.until&&!pre?.until,bell=linked?{date:linked.date,time:linked.time||'',notify:notifyOf(linked)}:null,bellSet=false;
+let stan=pre?.stan??(old?stateOf(old):t==='warn'||pre?.term||pre?.fix?'ok':''),stanSet=!!old||pre?.stan!==undefined;if(stan==='dalej')stan='';
+const drawState=()=>{
+if(!stanSet)stan=f.t.value==='warn'||pre?.term||pre?.fix?'ok':'';
+$('#stateBox').hidden=!fixTypes.includes(f.t.value)||!old&&f.date.value>today;$('[data-s=ok]').textContent=okWord(f.t.value);$('#probBox').hidden=stan!=='problem';
+$$('#stateBox [data-s]').forEach(b=>{b.classList.toggle('sel',b.dataset.s===stan);b.setAttribute('aria-pressed',b.dataset.s===stan)})
+};
+$$('#stateBox [data-s]').forEach(b=>b.onclick=()=>{stan=stan===b.dataset.s?'':b.dataset.s;stanSet=true;drawState();if(stan==='problem')f.prob.focus()});
 const own=old&&car().rem.find(k=>k.src===old.id);let ahead=own?.date?notifyOf(own):null,aheadSet=false;
 /** Termin, który już wynika z wpisu: planowana wizyta, „Ważne do” albo następna wymiana oleju. Od niego liczymy przypomnienie. */
 const known=()=>{
@@ -358,7 +389,7 @@ if(isOil(t,title)&&f.oilOn.checked){const n=i=>+f[i].value.replace(/\s/g,''),e=o
 return null
 };
 const plan=()=>{
-const p=!old&&f.date.value>today;$('#planBox').hidden=!p;$('#kmInfo').hidden=p;f.cost.required=!p;f.km.disabled=p;$('dialog form [type=submit]').textContent=p?'Zaplanuj':old?'Zapisz zmiany':'Zapisz wpis';
+const p=!old&&f.date.value>today;$('#planBox').hidden=$('#planInfo').hidden=!p;$('#kmBox').hidden=$('#kmInfo').hidden=p;f.cost.required=!p;$('#costLabel').textContent=p?'Planowany koszt (zł)':'Koszt (zł)';drawState();f.km.disabled=p;$('dialog form [type=submit]').textContent=p?'Zaplanuj':old?'Zapisz zmiany':'Zapisz wpis';
 const k=known(),n=k&&(ahead??defaultNotify(k));
 $('#bellText').textContent=k?(n.length?'Przypomnimy '+notifyText(n):'Bez przypomnienia'):bell?'Przypomnimy '+dt(bell.date,true)+(bell.time?', '+bell.time:''):'Ustaw przypomnienie';$('.bellbtn').classList.toggle('on',!!(k?n.length:bell))
 };
@@ -408,12 +439,12 @@ const r=car().rem.find(x=>x.id===id);
 const kinds=[['Wizyta u mechanika','wrench','date',1],['Ubezpieczenie OC','shield','date'],['Ubezpieczenie AC','shield','date'],['Assistance','shield','date'],['Badanie techniczne','calendar','date'],['Wymiana oleju','wrench','both'],['Wymiana rozrządu','wrench','km'],['Przegląd serwisowy','wrench','km'],['Serwis klimatyzacji','wrench','date'],['Wymiana opon','tire','date',1],['Myjnia lub detailing','wash','date',1],['Winieta','parking','date'],['Gwarancja','shield','date'],['Inna wizyta','other','date',1],['Inne','other','date']];
 const start=r?(()=>{const a=kinds.findIndex(k=>k[0]===r.title&&!!r.time===!!k[3]),b=kinds.findIndex(k=>k[1]===r.t&&!!k[3]===!!r.time);return a>=0?a:b>=0?b:kinds.length-(r.time?2:1)})():0;
 let picked=new Set(r?notifyOf(r):[]),touched=!!r?.notify,dateSet=false;
-form(r?'Edytuj termin':'Dodaj termin','<label class="field">Rodzaj<span class="sel"><select name="kind">'+kinds.map((k,i)=>'<option value="'+i+'" '+(start===i?'selected':'')+'>'+k[0]+'</option>').join('')+'</select>'+ic('down',18)+'</span></label>'+field('Nazwa','title',r?.title||kinds[0][0])+
-'<div id="basisBox"><label class="field">Przypomnij według<span class="sel"><select name="basis"><option value="date">Daty</option><option value="km" '+(r?.km&&!r.date?'selected':'')+'>Przebiegu</option><option value="both" '+(r?.km&&r.date?'selected':'')+'>Daty lub przebiegu (co pierwsze)</option></select>'+ic('down',18)+'</span></label></div><div id="limit" class="stack"></div><div id="notifyBox"><div class="legend">Ile wcześniej przypomnieć?</div><div class="wrap" id="notifyChips"></div><p class="caption" id="notifyInfo"></p></div>'+
-(r?btn('termdone:'+r.id,ic('check',19)+'Zrobione, dodaj wpis','ghost'):'')+(r?.date&&!droid?btn('ics:'+r.id,ic('calendar',19)+'Dodaj do kalendarza telefonu','ghost'):''),d=>{
+form(r?'Edytuj termin':'Dodaj termin',sec('edit','Co','<label class="field">Rodzaj<span class="sel"><select name="kind">'+kinds.map((k,i)=>'<option value="'+i+'" '+(start===i?'selected':'')+'>'+k[0]+'</option>').join('')+'</select>'+ic('down',18)+'</span></label>'+field('Nazwa','title',r?.title||kinds[0][0])+'<label class="field">Opis<textarea name="opis" rows="2" maxlength="800" placeholder="Opcjonalnie, np. co trzeba zrobić">'+esc(r?.dane?.opis)+'</textarea></label>')+sec('calendar','Kiedy','<div id="basisBox"><label class="field">Przypomnij według<span class="sel"><select name="basis"><option value="date">Daty</option><option value="km" '+(r?.km&&!r.date?'selected':'')+'>Przebiegu</option><option value="both" '+(r?.km&&r.date?'selected':'')+'>Daty lub przebiegu (co pierwsze)</option></select>'+ic('down',18)+'</span></label></div><div id="limit" class="stack"></div>')+sec('bell','Ile wcześniej przypomnieć?','<div class="wrap" id="notifyChips"></div><p class="caption" id="notifyInfo"></p>','notifyBox')+
+(r?.date&&!droid?btn('ics:'+r.id,ic('calendar',19)+'Dodaj do kalendarza telefonu','ghost'):''),d=>{
 if(!d.title)return error('Uzupełnij nazwę.');
 const visit=!!kinds[+d.kind][3],basis=visit?'date':d.basis,row={id:r?.id||store.newId(),t:kinds[+d.kind][1],title:d.title,...(basis!=='km'?{date:d.date}:{}),...(basis!=='date'?{km:+d.km}:{}),...(visit?{time:d.time}:{}),...(visit&&d.place?{place:d.place}:{})};
 if(basis!=='date'&&!row.km)return error('Podaj przebieg większy od zera.');
+if(r?.dane)row.dane=r.dane;put(row,{opis:d.opis||null,...(r&&(r.date!==row.date||r.time!==row.time)?{odloz:null}:{})});
 if(row.date){const n=[...picked].sort((a,b)=>b-a);if(JSON.stringify(n)!==JSON.stringify(defaultNotify(row)))row.notify=n}
 change((r?'zmiana terminu: ':'nowy termin: ')+row.title,c=>{
 const from=r?.src&&c.entries.find(e=>e.id===r.src);if(from?.next||r&&manual(r))row.src=r.src;else if(from&&row.date){from.until=row.date;row.src=r.src}else if(from)from.until=null;
@@ -434,6 +465,40 @@ $$('#notifyChips button').forEach(x=>x.onclick=()=>{const m=+x.dataset.m;touched
 }
 function info(){$('#notifyInfo').textContent=!picked.size?'Bez powiadomienia.':droid?(droidVersion>1?'Powiadomienie pojawi się na tym telefonie'+(f.time?'.':' o 9:00.'):'Powiadomienia wymagają nowej instalki: Konto → Sprawdź aktualizacje.'):'Powiadomienia wysyła aplikacja na Androida (APK). Na iPhonie i w przeglądarce zapisz termin, otwórz go i wybierz „Dodaj do kalendarza telefonu”.'}
 f.basis.onchange=limit;f.kind.onchange=()=>{const k=kinds[+f.kind.value];f.title.value=k[0];f.basis.value=k[2];limit()};limit()
+}
+/** Termin: co z nim zrobić. Otwiera się z listy i po dotknięciu powiadomienia. */
+function taskSheet(id){
+const r=car().rem.find(x=>x.id===id);if(!r)return notify('Tego terminu już nie ma');
+const n=notifyOf(r),z=snoozed(r),o=r.dane||{},own=manual(r);
+show(esc(r.title),'<div class="stack"><div class="obs"><b>'+(own?'Przypomnienie: ':r.time?'Zaplanowane: ':'')+esc(termText(r))+'</b>'+remLeft(r)+(r.place?'<br>'+esc(r.place):'')+(o.koszt?'<br>Planowany koszt: '+money(o.koszt):'')+(own&&!z?'':'<br>')+(z?'Przypomnienie odłożone: '+stamp(z):own?'':!r.date?'Przypomni stan licznika':n.length?'Przypomnimy '+notifyText(n):'Bez przypomnienia')+'</div>'+(o.opis?'<p class="note pre">'+esc(o.opis)+'</p>':'')+
+btn('termdone:'+r.id,ic('check',20)+(own?'Gotowe':r.t==='shield'?'Odnowione':'Wykonane'))+'<div class="two">'+btn('snooze:'+r.id,ic('clock',19)+'Odłóż','ghost')+btn('cancel:'+r.id,ic('x',19)+'Anuluj','ghost')+'</div>'+btn('termedit:'+r.id,ic('edit',18)+'Edytuj','mutebtn')+'</div>',car().name,car())
+}
+function snoozeSheet(id){
+const r=car().rem.find(x=>x.id===id);if(!r)return;const at=(d,h=9)=>{const x=new Date(day(d)+'T00:00:00');x.setHours(h);return x.getTime()},hour=Date.now()+36e5;
+show('Odłóż przypomnienie','<div class="stack"><p class="caption">'+(r.date?'Termin się nie zmienia: '+esc(termText(r))+'.':'Termin się nie zmienia.')+'</p><div class="panel">'+[['Za godzinę',hour],['Jutro rano',at(1)],['Za 3 dni',at(3)],['Za tydzień',at(7)]].map(([t,v])=>row('snoozeto:'+id+':'+v,'clock',t,stamp(v))).join('')+row('snoozeday:'+id,'calendar','Inny dzień','Wybierz dzień i godzinę')+'</div>'+phoneNote()+btn('remind:'+id,'Wróć','ghost')+'</div>',r.title)
+}
+const snoozeTo=(id,t)=>{const r=car().rem.find(x=>x.id===id);if(!r)return;change('odłożone przypomnienie: '+r.title,c=>{const k=c.rem.find(x=>x.id===id);put(k,{odloz:t})});done('Przypomnimy: '+stamp(t));askNotify()};
+function cancelSheet(id){
+const r=car().rem.find(x=>x.id===id);if(!r)return;if(manual(r))return dropTerm(id,'Anulowano przypomnienie');
+show('Co anulować?','<div class="stack"><div class="panel">'+(r.date&&(notifyOf(r).length||snoozed(r))?row('mute:'+id,'bell','Tylko przypomnienie','Termin zostanie na liście'):'')+row('dropterm:'+id,'trash',r.time?'Cały plan':'Cały termin','Zniknie z listy','#ff8b89')+'</div>'+btn('remind:'+id,'Wróć','ghost')+'</div>',r.title)
+}
+const dropTerm=(id,said)=>{const r=car().rem.find(x=>x.id===id);if(r)change('anulowany termin: '+r.title,c=>{c.rem=c.rem.filter(x=>x.id!==id)});done(said)};
+/** Naprawa ze stanem: naprawione, problem, cofnięcie. */
+function stateSheet(id){
+const e=car().entries.find(x=>x.id===id);if(!e)return;if(!stateOf(e))return entryForm(id);
+const x=stateOf(e),o=e.dane,f=fixTerm(e);
+show(esc(e.title),'<div class="stack"><div class="obs level" style="--c:'+(x==='ok'?'#69f1cf':x==='problem'?'#ffc177':'#a4b0bf')+'"><b>'+(x==='ok'?okWord(e.t):x==='problem'?'Problem':'Ciąg dalszy w nowym wpisie')+'</b>'+(x==='ok'&&o.prob?'Wcześniej: ':'')+esc(o.prob||'')+(f?'<br>Nowy termin: '+esc(termText(f)):'')+'</div><div class="panel docs">'+[['Data',dt(e.date,true)],['Koszt',money(e.cost)],['Przebieg',e.km?loc(e.km)+' km':'']].filter(v=>v[1]).map(v=>'<div class="docrow"><span>'+v[0]+'</span><b>'+v[1]+'</b></div>').join('')+'</div>'+(e.note?'<p class="note pre">'+esc(e.note)+'</p>':'')+
+(x==='problem'?'<div class="two">'+btn(f?'remind:'+f.id:'refix:'+id,f?'Zobacz termin':'Nowy termin','ghost')+btn('fixed:'+id,ic('check',18)+okWord(e.t))+'</div>':'')+
+(x==='ok'?btn('wrong:'+id,ic('warn',19)+'Jest problem','ghost'):'')+(o.plan?btn('undo:'+id,ic('undo',19)+'Cofnij wykonanie','ghost'):'')+btn('editentry:'+id,ic('edit',18)+'Edytuj wpis','mutebtn')+'</div>',car().name,car())
+}
+/** Cofnięcie: wpis znika, a plan wraca z tą samą datą i opisem. Nierozwiązany wcześniej problem znów jest problemem. */
+function undoDone(id){
+const e=car().entries.find(x=>x.id===id),p=e?.dane?.plan;if(!p)return;
+change('cofnięte wykonanie: '+e.title,c=>{
+c.entries=c.entries.filter(k=>k.id!==id);c.rem=c.rem.filter(k=>k.id!==p.id&&k.src!==id&&k.src!=='w:'+id);
+const t={...p};c.rem.forEach(k=>{if(k.dane?.fix===id)put(k,{fix:null})});if(t.src&&!c.entries.some(k=>t.src===k.id||t.src==='w:'+k.id))delete t.src;put(t,{opis:e.note||null,koszt:e.cost||null,odloz:null});c.rem.push(t);
+const from=e.dane.fix&&c.entries.find(k=>k.id===e.dane.fix);if(from){put(from,{stan:'problem'});put(t,{fix:from.id})}
+});page='rem';remAll=false;done('Plan wrócił do Terminów',true)
 }
 /** Plik kalendarza z przypomnieniami: działa na iPhonie i w każdym kalendarzu. */
 function calendarFile(e,c){
@@ -587,9 +652,9 @@ for(const c of signed?cars:[]){
 const km=kmOf(c),ys=c.entries.filter(e=>e.date.startsWith(yr)),total=sum(ys),terms=[...c.rem].sort((a,b)=>a.date&&b.date?(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')):a.date?-1:b.date?1:a.km-b.km);
 out.push({id:c.id,name:c.name,plate:c.plate,km:loc(km)+' km',year:yr,cost:money(total),img:await thumb(c),
 terms:terms.slice(0,40).map(e=>({id:e.id,t:e.t,title:e.title,sub:termText(e)+(e.place?' · '+e.place:''),date:e.date||'',near:nearKm(e,km)?'km':'date',kmLeft:e.km?e.km-km:0,kmText:e.km?remLeft({km:e.km},km):''})),
-entries:sorted(c.entries).slice(0,40).map(e=>({id:e.id,t:e.t,title:e.title,sub:dt(e.date)+(e.km?' · '+loc(e.km)+' km':'')+(isMe(e.by)?'':' · '+personName(e.by,c)),val:money(e.cost)})),
+entries:sorted(c.entries).slice(0,40).map(e=>({id:e.id,t:e.t,title:e.title,sub:dt(e.date)+(e.km?' · '+loc(e.km)+' km':'')+(stateOf(e)==='problem'?' · Problem':'')+(isMe(e.by)?'':' · '+personName(e.by,c)),val:money(e.cost)})),
 costs:Object.keys(types).map(t=>[t,sum(ys.filter(e=>e.t===t))]).filter(v=>v[1]).sort((a,b)=>b[1]-a[1]).map(([t,v])=>({t,title:types[t][0],val:money(v),part:Math.round(v*1000/total)})),
-alerts:c.rem.filter(e=>e.date).flatMap(e=>notifyOf(e).map(m=>({at:termAt(e)-m*60000,term:e.id,title:(m===0?'Dzisiaj':m<1440?(m<60?'Za '+m+' minut':m===60?'Za godzinę':'Za '+m/60+' godziny'):m===1440?'Jutro':'Za '+m/1440+' dni')+': '+e.title,text:c.name+'\n'+(c.plate?c.plate+' · ':'')+termText(e)+(e.place?' · '+e.place:'')}))).filter(a=>a.at>now-6e4)})
+alerts:c.rem.flatMap(e=>{const z=snoozed(e),text=c.name+'\n'+(c.plate?c.plate+' · ':'')+termText(e)+(e.place?' · '+e.place:'');return [...(z?[{at:z,term:e.id,title:'Przypomnienie: '+e.title,text}]:[]),...notifyOf(e).map(m=>({at:termAt(e)-m*60000,term:e.id,title:(m===0?'Dzisiaj':m<1440?(m<60?'Za '+m+' minut':m===60?'Za godzinę':'Za '+m/60+' godziny'):m===1440?'Jutro':'Za '+m/1440+' dni')+': '+e.title,text})).filter(a=>a.at>z)]}).filter(a=>a.at>now-6e4)})
 }
 const data=JSON.stringify({signed,colors:Object.fromEntries(Object.keys(types).map(t=>[t,types[t][1]])),cars:out});
 if(data===lastSync)return;lastSync=data;toDroid({type:'sync',data})
@@ -603,8 +668,8 @@ function goHome(){if(dlg.open&&!$('#dialog form,#dialog .keep'))dlg.close();if(d
 function openRoute(){
 if(!route||!signed||!ready||!cars.length)return;const r=route;route=null;if(dlg.open)dlg.close();if(r.car&&byId(r.car))select(r.car);
 if(r.go==='add'){navigate('home');entryForm()}
-else if(r.go==='term'){navigate('rem');if(car().rem.some(e=>e.id===r.id))remindForm(r.id)}
-else if(r.go==='entry'){navigate('book');if(car().entries.some(e=>e.id===r.id))entryForm(r.id)}
+else if(r.go==='term'){navigate('rem');if(car().rem.some(e=>e.id===r.id))taskSheet(r.id)}
+else if(r.go==='entry'){navigate('book');if(car().entries.some(e=>e.id===r.id))stateSheet(r.id)}
 else if(r.go==='rem'&&!r.car){navigate('rem');remAll=true;render()}
 else navigate(['book','cost','rem'].includes(r.go)?r.go:r.car?'home':'start')
 }
@@ -746,7 +811,7 @@ $('dialog form [type=submit]').classList.add('danger')
 }
 function remove(kind,id){
 const obj=car()[kind].find(x=>x.id===id);if(!obj)return;
-show(kind==='rem'?'Usunąć termin?':'Usunąć wpis?','<div class="stack"><p class="note">'+esc(obj.title)+'</p>'+(kind==='entries'&&car().rem.some(r=>r.src===id||r.src==='w:'+id)?'<p class="caption">Zniknie też termin utworzony z tego wpisu.</p>':'')+'<div class="two">'+btn((kind==='rem'?'remind:':'entry:')+id,'Anuluj','ghost')+btn('confirm:'+kind+':'+id,'Usuń','btn danger')+'</div></div>',car().name)
+show(kind==='rem'?'Usunąć termin?':'Usunąć wpis?','<div class="stack"><p class="note">'+esc(obj.title)+'</p>'+(kind==='entries'&&car().rem.some(r=>r.src===id||r.src==='w:'+id)?'<p class="caption">Zniknie też termin utworzony z tego wpisu.</p>':'')+'<div class="two">'+btn((kind==='rem'?'remind:':'entry:')+id,'Wróć','ghost')+btn('confirm:'+kind+':'+id,'Usuń','btn danger')+'</div></div>',car().name)
 }
 document.addEventListener('input',ev=>{if(ev.target.dataset?.num)groupInput(ev.target)});
 document.addEventListener('click',ev=>{
@@ -791,20 +856,34 @@ case 'zoom':draftCrop.z=Math.min(3,Math.max(.4,Math.round((draftCrop.z+x*.05)*10
 case 'fit':if(x==='center'){draftCrop.x=draftCrop.y=50}else{draftCrop.z=x==='whole'?Math.round(wholeZoom(ratioOf(draftPic))*100)/100:1;draftCrop.x=draftCrop.y=50;$('#crop input').value=draftCrop.z}sample();break;
 case 'upload':$('#upload').click();break;
 case 'mileage':mileageForm();break;
-case 'entry':entryForm(x);break;
+case 'entry':x?stateSheet(x):entryForm();break;
+case 'editentry':entryForm(x);break;
+case 'state':if(y&&y!==car().id&&byId(y)){select(y);render(false)}stateSheet(x);break;
+case 'fixed':{const e=car().entries.find(k=>k.id===x);if(e)change('naprawione: '+e.title,c=>put(c.entries.find(k=>k.id===x),{stan:'ok'}));done(e?okWord(e.t):'');break}
+case 'wrong':entryForm(x,{stan:'problem'});$('dialog form').elements.prob.focus();break;
+case 'refix':{const e=car().entries.find(k=>k.id===x);if(e)entryForm(null,{t:e.t,title:e.title,note:e.dane?.prob?'Problem: '+e.dane.prob:'',date:day(1),plan:true,fix:x});break}
+case 'undo':{const e=car().entries.find(k=>k.id===x);if(e)show('Cofnąć wykonanie?','<div class="stack"><p class="note">„'+esc(e.title)+'” wróci do Terminów z datą '+esc(termText(e.dane.plan))+'. Wpis zniknie z historii, a jego koszt zostanie w planie.</p><div class="two">'+btn('state:'+x,'Wróć','ghost')+btn('undook:'+x,'Cofnij')+'</div></div>',car().name);break}
+case 'undook':undoDone(x);break;
 // Gdy na ekranie są wszystkie auta, najpierw pytamy, którego dotyczy wpis lub termin.
 case 'entryask':if(cars.length>1&&(page==='car'||page==='rem'&&remAll))carList('Którego auta dotyczy wpis?','entryfor');else entryForm();break;
 case 'entryfor':select(x);render(false);entryForm();break;
 case 'remindask':if(allTermsView())carList('Którego auta dotyczy termin?','remindfor');else remindForm();break;
 case 'remindfor':select(x);render(false);remindForm();break;
 case 'remcar':select(x);navigate('rem');break;
-case 'remind':if(y&&y!==car().id&&byId(y)){select(y);render(false)}remindForm(x);break;
+case 'remind':if(y&&y!==car().id&&byId(y)){select(y);render(false)}x?taskSheet(x):remindForm();break;
+case 'termedit':remindForm(x);break;
+case 'snooze':snoozeSheet(x);break;
+case 'snoozeto':snoozeTo(x,+y);break;
+case 'snoozeday':bellSheet(null,false,b=>snoozeTo(x,new Date(b.date+'T'+b.time).getTime()));break;
+case 'cancel':cancelSheet(x);break;
+case 'mute':{const e=car().rem.find(k=>k.id===x);if(e)change('wyłączone przypomnienie: '+e.title,c=>{const k=c.rem.find(r=>r.id===x);k.notify=[];put(k,{odloz:null})});done('Wyłączono przypomnienie');break}
+case 'dropterm':dropTerm(x,'Anulowano');break;
 case 'remall':page='rem';remAll=true;render();break;
 case 'scan':scan(x);break;
 case 'scandoc':scan(car().id,true);break;
 case 'aikey':import('./ai-panel.js').then(m=>m.openAi(scanTools())).catch(()=>notify('Brak połączenia z internetem. Spróbuj ponownie.'));break;
 case 'remset':remAll=x==='all';render(false);break;
-case 'termdone':{const e=car().rem.find(k=>k.id===x);if(e)entryForm(null,{t:e.t,title:e.title,note:e.place||'',term:e.id});break}
+case 'termdone':{const e=car().rem.find(k=>k.id===x);if(!e)break;if(manual(e)){dropTerm(x,'Gotowe');break}entryForm(null,{t:e.t,title:e.title,note:[e.dane?.opis,e.place].filter(Boolean).join('\n'),cost:e.dane?.koszt?loc(e.dane.koszt/100,e.dane.koszt%100?2:0):'',term:e.id});break}
 case 'ics':{const e=car().rem.find(k=>k.id===x);if(e)deliver(calendarFile(e,car()),'Termin-'+e.date+'.ics','Termin do kalendarza');break}
 case 'notify':notifySheet();break;
 case 'notifyask':toDroid({type:'ask'}).then(()=>dlg.close());break;
@@ -836,7 +915,7 @@ case 'newbase':registerForm();break;
 case 'rcat':{const on=el.classList.toggle('sel');el.setAttribute('aria-pressed',on);$('dialog form').oninput();break}
 case 'fromcost':case 'part':histPeriod=period;ft=x||'all';page='book';q='';render();break;
 case 'delete':remove(x,y);break;
-case 'confirm':{const what=car()[x].find(k=>k.id===y)?.title;if(what!==undefined)change((x==='rem'?'usunięty termin: ':'usunięty wpis: ')+what,c=>{c[x]=c[x].filter(k=>k.id!==y);if(x==='entries')c.rem=c.rem.filter(k=>k.src!==y&&k.src!=='w:'+y)});done(x==='rem'?'Usunięto termin':'Usunięto wpis');break}
+case 'confirm':{const what=car()[x].find(k=>k.id===y)?.title;if(what!==undefined)change((x==='rem'?'usunięty termin: ':'usunięty wpis: ')+what,c=>{if(x==='entries'){const from=c.entries.find(k=>k.id===c.entries.find(e=>e.id===y)?.dane?.fix);if(from&&stateOf(from)==='dalej')put(from,{stan:'problem'})}c[x]=c[x].filter(k=>k.id!==y);if(x==='entries')c.rem=c.rem.filter(k=>k.src!==y&&k.src!=='w:'+y);c.rem.forEach(k=>{if(k.dane?.fix===y)put(k,{fix:null})})});done(x==='rem'?'Usunięto termin':'Usunięto wpis');break}
 }
 });
 let start;

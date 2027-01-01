@@ -151,7 +151,7 @@ export function openScan(ui, car, doc = false) {
     $('[data-a=back]').onclick = () => marking(); $('[data-a=again]').onclick = start;
     $('[data-a=keep]').onclick = () => {
       const text = [a.coTo, label + '. ' + a.jazda, a.przyczyny.length ? 'Możliwe przyczyny: ' + a.przyczyny.join('; ') : '', a.kroki.length ? 'Co zrobić: ' + a.kroki.join('; ') : ''].filter(Boolean).join('\n');
-      ui.save({ t: 'warn', title: a.nazwa.slice(0, 60), note: text.length > 800 ? text.slice(0, 797) + '…' : text, cost: '0' });
+      ui.save({ t: 'warn', title: a.nazwa.slice(0, 60), note: text.length > 800 ? text.slice(0, 797) + '…' : text, cost: '0', stan: a.pilnosc === 'info' ? '' : 'problem', prob: a.pilnosc === 'info' ? '' : (label + '. ' + a.jazda).slice(0, 200) });
     };
   }
 

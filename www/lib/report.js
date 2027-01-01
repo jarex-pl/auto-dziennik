@@ -68,7 +68,7 @@ for(const [n,{car:c,entries}] of cars.entries()){
   y=title('Historia wpisów',y);
   if(!entries.length){put('Brak wpisów w wybranym okresie.',L,y+5,10,soft);y+=16}
   else y=table({startY:y,showFoot:'lastPage',head:[['Data','Rodzaj','Opis','Przebieg','Koszt']],
-   body:entries.map(e=>[dt(e.date),types[e.t][0],clean([e.title+(e.l?' ('+loc(e.l,e.l%1?String(e.l).split('.')[1].length:0)+' l)':''),e.until?'Ważne do '+dt(e.until,true):'',sections.notes?e.note:''].filter(Boolean).join('\n')),e.km?loc(e.km)+' km':'–',money(e.cost)]),
+   body:entries.map(e=>[dt(e.date),types[e.t][0],clean([e.title+(e.l?' ('+loc(e.l,e.l%1?String(e.l).split('.')[1].length:0)+' l)':''),e.until?'Ważne do '+dt(e.until,true):'',e.dane?.stan==='problem'?'Problem: '+(e.dane.prob||''):e.dane?.stan==='ok'?(e.t==='warn'?'Naprawione':'Wykonane'):'',sections.notes?e.note:''].filter(Boolean).join('\n')),e.km?loc(e.km)+' km':'–',money(e.cost)]),
    foot:[['Razem','','','',money(total)]],
    columnStyles:{0:{cellWidth:25},1:{cellWidth:22},3:{cellWidth:27,halign:'right'},4:{cellWidth:28,halign:'right',fontStyle:'bold'}},
    didParseCell:d=>{if(d.section!=='body'&&d.column.index>2)d.cell.styles.halign='right'}})+12;
