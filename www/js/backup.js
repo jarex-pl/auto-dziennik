@@ -10,7 +10,7 @@ const ENTRY = ['id', 't', 'title', 'date', 'km', 'cost', 'l', 'until', 'next', '
 const only = (o, k) => Object.fromEntries(k.filter((x) => o[x] !== undefined).map((x) => [x, o[x]]));
 
 export async function pack(cars, password) {
-  const data = cars.map((c) => ({ ...only(c, ['id', 'name', 'year', 'engine', 'plate', 'vin', 'km', 'pic', 'y', 'oil']), entries: c.entries.map((e) => only(e, ENTRY)), rem: c.rem.map((r) => only(r, TERM)) }));
+  const data = cars.map((c) => ({ ...only(c, ['id', 'name', 'year', 'engine', 'plate', 'vin', 'karta', 'km', 'pic', 'y', 'oil']), entries: c.entries.map((e) => only(e, ENTRY)), rem: c.rem.map((r) => only(r, TERM)) }));
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const body = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(password, salt, ROUNDS), new TextEncoder().encode(JSON.stringify(data)));
   return new Blob([JSON.stringify({ app: 'AutoDziennik', format: 1, rounds: ROUNDS, salt: b64(salt), iv: b64(iv), data: b64(body) })], { type: 'application/json' });
@@ -41,7 +41,7 @@ export async function unpack(file, password) {
   } catch { throw new Error('password'); }
   // Zawartość pliku porządkujemy do postaci, którą przyjmie baza.
   return list.slice(0, 50).map((c) => ({
-    id: text(c.id, 40), name: text(c.name, 34) || 'Auto', year: whole(c.year, 3000), engine: text(c.engine, 26), plate: text(c.plate, 10).toUpperCase().replace(/[^A-Z0-9 ]/g, ''), vin: text(c.vin, 17).toUpperCase().replace(/[^A-Z0-9]/g, ''),
+    id: text(c.id, 40), name: text(c.name, 34) || 'Auto', year: whole(c.year, 3000), engine: text(c.engine, 26), plate: text(c.plate, 10).toUpperCase().replace(/[^A-Z0-9 ]/g, ''), vin: text(c.vin, 17).toUpperCase().replace(/[^A-Z0-9]/g, ''), karta: c.karta && typeof c.karta === 'object' ? c.karta : {},
     km: whole(c.km, 9999999), y: whole(c.y, 100), pic: typeof c.pic === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+(#kadr=[\d.,]+)?$/.test(c.pic) && c.pic.length < 1000000 ? c.pic : [0, 1, 2].includes(c.pic) ? c.pic : 0,
     oil: c.oil ? { m: whole(c.oil.m, 999), km: whole(c.oil.km, 9999999) } : null,
     entries: (c.entries || []).filter((e) => day(e.date)).map((e) => ({ id: text(e.id, 40), t: kind(e.t), title: text(e.title, 80) || 'Wpis', date: e.date, km: whole(e.km, 9999999), cost: whole(e.cost, 999999999),

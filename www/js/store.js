@@ -11,6 +11,9 @@ const random = (n, abc) => {
 export const newId = () => random(20, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789');
 const ENTRY = ['t', 'title', 'date', 'km', 'cost', 'l', 'until', 'next', 'note', 'dane'];
 const TERM = ['t', 'title', 'date', 'km', 'src', 'time', 'place', 'notify', 'dane'];
+/** Pola „Karty auta” z największą długością. */
+const CARD = { olej: 60, opony: 60, przod: 12, tyl: 12, lakier: 40, polisa: 60, tel: 24, uwagi: 500 };
+export const cleanCard = (k) => Object.fromEntries(Object.entries(CARD).map(([n, max]) => [n, typeof k?.[n] === 'string' ? k[n].trim().slice(0, max) : '']).filter(([, v]) => v));
 const only = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const same = (a, b, keys) => JSON.stringify(only(a, keys)) === JSON.stringify(only(b, keys));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -128,7 +131,7 @@ function push() {
     const uid = auth.currentUser?.uid;
     if (!uid) return;
     const all = [...live].filter(([, c]) => c.data).map(([id, { data: d, entries, terms, photo }]) => ({
-      id, pos: d.dane?.['k_' + uid] ?? null, vin: typeof d.dane?.vin === 'string' ? d.dane.vin : '', name: d.name, year: d.year, engine: d.engine || '', plate: d.plate || '', km: d.km || 0, y: d.y ?? 50,
+      id, pos: d.dane?.['k_' + uid] ?? null, vin: typeof d.dane?.vin === 'string' ? d.dane.vin : '', karta: cleanCard(d.dane?.karta), name: d.name, year: d.year, engine: d.engine || '', plate: d.plate || '', km: d.km || 0, y: d.y ?? 50,
       pic: d.pic === 'own' ? (photo ?? '') : d.pic ?? 0, own: d.pic === 'own', oil: d.oil || null, gone: d.gone || null,
       created: d.created?.toMillis?.() ?? Date.now(), entries: entries || [], rem: terms || [], ready: !!entries && !!terms,
       people: d.memberIds.map((u) => ({ uid: u, name: d.members?.[u] || 'Osoba', owner: u === d.owner, me: u === uid }))
@@ -180,6 +183,7 @@ export function saveCar(id, fields, photo) {
 export const setGone = (id, date) => track(fb.updateDoc(carRef(id), { gone: date, updated: fb.serverTimestamp() }));
 /** Numer VIN. Osobny zapis, żeby ewentualny problem z nim nie wstrzymał zmiany pozostałych danych auta. */
 export const saveVin = (id, vin) => fb.updateDoc(carRef(id), { 'dane.vin': vin });
+export const saveCard = (id, k) => fb.updateDoc(carRef(id), { 'dane.karta': cleanCard(k) });
 /** Kolejność aut tej osoby. Zapis przy aucie, więc jest taka sama na wszystkich jej urządzeniach i nie zmienia kolejności u innych. */
 export const setOrder = (ids) => { const batch = fb.writeBatch(db); ids.forEach((id, i) => batch.update(carRef(id), { ['dane.k_' + auth.currentUser.uid]: i })); return batch.commit(); };
 export const leave = (id, uid = auth.currentUser.uid) => track(fb.updateDoc(carRef(id), { memberIds: fb.arrayRemove(uid), ['members.' + uid]: fb.deleteField(), ...(uid === auth.currentUser.uid ? {} : { kicked: fb.serverTimestamp() }), updated: fb.serverTimestamp() }));
@@ -284,6 +288,7 @@ export function importCars(list) {
   for (const c of list) {
     const own = typeof c.pic === 'string', id = saveCar(null, { name: c.name, year: c.year, engine: c.engine, plate: c.plate, km: c.km, pic: own ? 'own' : c.pic, y: c.y }, own ? c.pic : undefined);
     if (c.vin) saveVin(id, c.vin).catch(() => {});
+    if (Object.keys(c.karta || {}).length) saveCard(id, c.karta).catch(() => {});
     const map = new Map(c.entries.map((e) => [e.id, newId()]));
     const empty = { id, km: c.km, oil: null, entries: [], rem: [] };
     const terms = new Map(c.rem.map((r) => [r.id, newId()])), fix = (x) => { if (!x.dane) return x; const d = { ...x.dane }; if (d.fix) { d.fix = map.get(d.fix); if (!d.fix) delete d.fix; } if (d.plan) d.plan = { ...d.plan, id: newId(), src: undefined }; return { ...x, dane: JSON.parse(JSON.stringify(d)) }; };

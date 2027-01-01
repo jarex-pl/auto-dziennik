@@ -84,5 +84,5 @@ test('klucz AI: tylko właściciel i osoby z dostępem, liczniki i pamięć tak 
   await assertFails(deleteDoc(doc(marek, 'ai/ola/wyniki', id))); await assertFails(setDoc(doc(marek, 'ai/ola/wyniki', id), { ...w, wynik: 'x'.repeat(12001) }));
   await assertSucceeds(setDoc(doc(ola, 'ai/ola'), d({ osoby: [] }))); await assertFails(getDoc(doc(marek, 'ai/ola'))); await assertFails(getDoc(doc(marek, 'ai/ola/wyniki', id))); await assertFails(setDoc(doc(marek, 'ai/ola/dni/2026-12-28'), { z: {} }));
 });
-test('kolejność aut: każdy zapisuje swoją', async () => { await assertSucceeds(updateDoc(doc(marek, CAR), { 'dane.k_marek': 1 })); await assertFails(updateDoc(doc(obcy, CAR), { 'dane.k_obcy': 1 })); });
+test('kolejność aut: każdy zapisuje swoją', async () => { await assertSucceeds(updateDoc(doc(marek, CAR), { 'dane.k_marek': 1 })); await assertSucceeds(updateDoc(doc(marek, CAR), { 'dane.karta': { olej: '5W-30' } })); await assertFails(updateDoc(doc(obcy, CAR), { 'dane.karta': { olej: 'x' } })); await assertFails(updateDoc(doc(obcy, CAR), { 'dane.k_obcy': 1 })); });
 test('reszta bazy jest zamknięta', async () => { await assertFails(setDoc(doc(ola, 'inne/x'), { a: 1 })); await assertFails(getDoc(doc(ola, 'inne/x'))); });

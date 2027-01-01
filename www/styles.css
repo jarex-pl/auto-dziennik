@@ -136,3 +136,5 @@ header{position:sticky;top:0;z-index:4}@media(max-width:860px){header{background
 /* Telefon: nazwa na całą szerokość, kwota lub liczba dni pod nią */
 @media(max-width:860px){.item.line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 11px;align-items:center}.item.line .grow{display:contents}.item.line>.badge{grid-column:1;grid-row:1/span 9}.item.line .grow>*{grid-column:2;justify-self:start;max-width:100%}.item.line .grow>b{grid-column:2/-1;grid-row:1}.item.line>.sum,.item.line>.timeleft{grid-column:3;grid-row:2/span 8}}
 .item.line>.timeleft{white-space:nowrap;max-width:none}
+/* Karta auta */
+.scanbtn small{margin-top:2px}.cardrow{display:flex;align-items:center;gap:8px}.cardrow+.cardrow{border-top:1px solid var(--line)}.cardrow .item{flex:1;min-width:0;padding:10px 0}.cardrow .item small{margin:0 0 2px}.panel .cardrow .item .grow b{font-size:15px;white-space:pre-line;overflow-wrap:anywhere}.cardrow .ico{color:var(--accent);flex:none}

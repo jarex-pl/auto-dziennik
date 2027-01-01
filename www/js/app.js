@@ -186,7 +186,7 @@ const c=car(), yr=String(year),total=sum(selected(yr));
 return '<section class="hero"><div class="view">'+photo(c)+'</div>'+btn('choose','<h1>'+esc(c.name)+'</h1>'+ic('down',25),'switch')+'<div class="model"><span>'+esc(c.engine)+(c.engine?sep:'')+c.year+'</span>'+(c.plate?btn('editcar:'+c.id,plate(c),'platebtn','Numer rejestracyjny '+c.plate+', edytuj'):btn('editcar:'+c.id,ic('plus',15)+'Dodaj nr rejestracyjny','addplate'))+'</div>'+(c.vin?btn('vin','<span>VIN</span><b>'+esc(c.vin)+'</b>'+ic('copy',17),'vinbar','Numer VIN '+c.vin+', kopiuj'):btn('editcar:'+c.id+':vin','<span>VIN</span><i>Dodaj numer</i>'+ic('plus',17),'vinbar'))+'<div class="metrics">'+
 btn('mileage','<span>'+ic('speed',19)+'Przebieg</span><b>'+loc(mileage())+' <em>km</em></b>','metric')+
 btn('annual','<span>'+ic('wallet',18)+'Koszty w '+yr+'</span><b>'+loc(total/100,total%100?2:0)+' <em>zł</em></b>','metric')+'</div>'+addButton()+
-'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+btn('scan:'+c.id,badge('scan','#69f1cf')+'<span class="grow"><b>Zrób zdjęcie komunikatu</b></span>'+ic('right',18),'panel item scanbtn')+(problems(c).length?'<section class="problems">'+problems(c).map(problemCard).join('')+'</section>':'')+
+'<div class="dotbar">'+cars.map((c,i)=>btn('pick:'+c.id,'<i></i>',(i===idx?'on':'')+(c.rem.some(e=>urgent(e,c))?' warn':''),c.name)).join('')+'</div>'+btn('photo',ic('camera',20),'circle camera','Zmień tło samochodu')+'</section><div class="columns">'+btn('scan:'+c.id,badge('scan','#69f1cf')+'<span class="grow"><b>Zrób zdjęcie komunikatu</b></span>'+ic('right',18),'panel item scanbtn')+btn('card',badge('list','#69f1cf')+'<span class="grow"><b>Karta auta</b>'+(Object.keys(c.karta).length?'':'<small>Olej, opony, ciśnienie, polisa</small>')+'</span>'+ic('right',18),'panel item scanbtn')+(problems(c).length?'<section class="problems">'+problems(c).map(problemCard).join('')+'</section>':'')+
 section('Ostatnie wpisy','Cała historia','page:book',sorted(c.entries).slice(0,4).map(e=>record(e,'rok')).join('')||empty('Brak wpisów','entry','Dodaj pierwszy wpis'),'dense')+
 section('Najbliższe terminy','Wszystkie','page:rem',reminders().slice(0,3).map(e=>reminder(e)).join('')||empty('Brak przypomnień','remind','Dodaj termin'),'next dense')+'</div>';
 }
@@ -230,7 +230,7 @@ const late=p<0;return '<article class="carcard'+(p<1e9?late?' late':' hot':'')+'
 }
 function carMenu(id){
 const c=byId(id);if(!c)return;
-show('Opcje auta','<div class="panel">'+row('editcar:'+id,'edit','Edytuj dane','Nazwa, silnik, przebieg, tablica')+row('scan:'+id,'scan','Co to jest?','Rozpoznaj kontrolkę lub część ze zdjęcia')+row('photo:'+id,'photo','Zdjęcie i kadr','Oddal, przybliż, przesuń lub wybierz inne')+row('share:'+id,'users','Wspólne auto',c.people.length>1?'Z: '+esc(others(c).join(', ')):'Zaproś drugą osobę')+row('delcar:'+id,'trash',mine(c)?'Usuń auto':'Usuń u mnie','','#ff8b89')+'</div>',c.name,c)
+show('Opcje auta','<div class="panel">'+row('editcar:'+id,'edit','Edytuj dane','Nazwa, silnik, przebieg, tablica')+row('scan:'+id,'scan','Co to jest?','Rozpoznaj kontrolkę lub część ze zdjęcia')+row('card:'+id,'list','Karta auta','Olej, opony, ciśnienie, polisa')+row('photo:'+id,'photo','Zdjęcie i kadr','Oddal, przybliż, przesuń lub wybierz inne')+row('share:'+id,'users','Wspólne auto',c.people.length>1?'Z: '+esc(others(c).join(', ')):'Zaproś drugą osobę')+row('delcar:'+id,'trash',mine(c)?'Usuń auto':'Usuń u mnie','','#ff8b89')+'</div>',c.name,c)
 }
 /** Lista aut do wyboru. action: co zrobić po wskazaniu auta. */
 function carList(title,action){
@@ -517,6 +517,22 @@ return new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AutoDziennik//PL','
 function mileageForm(){
 form('Stan licznika',field('Aktualny przebieg (km)','km',loc(mileage()),num)+'<p class="caption">Licznik rośnie sam, gdy we wpisie podasz wyższy przebieg. Tutaj możesz go zmienić w każdej chwili, bez dodawania wpisu.</p>',d=>{
 const min=Math.max(0,...car().entries.map(e=>e.km));if(+d.km<min)return error('W historii jest już wpis z przebiegiem '+loc(min)+' km.');change('przebieg: '+loc(+d.km)+' km',c=>{c.km=+d.km});done('Zaktualizowano przebieg')
+})
+}
+/** Karta auta: dane potrzebne w sklepie, u mechanika i na drodze. Stuknięcie kopiuje. */
+const cardRows=c=>{const k=c.karta,bar=[k.przod&&'przód '+k.przod,k.tyl&&'tył '+k.tyl].filter(Boolean).join(' · ');return [['olej','Olej silnikowy',k.olej],['opony','Rozmiar opon',k.opony],['bar','Ciśnienie (bar)',bar],['lakier','Kod lakieru',k.lakier],['polisa','Numer polisy',k.polisa],['tel','Assistance',k.tel],['uwagi','Inne',k.uwagi]].filter(r=>r[2])};
+function cardSheet(){
+const c=car(),l=cardRows(c);if(!l.length)return cardForm();
+show('Karta auta','<div class="stack"><div class="panel card">'+[...l,...(c.vin?[['vin','VIN',c.vin]]:[])].map(([n,t,v])=>'<div class="cardrow">'+btn('cardcopy:'+n,'<span class="grow"><small>'+t+'</small><b>'+esc(v)+'</b></span>'+ic('copy',17),'item',t+': '+v+', kopiuj')+(n==='tel'&&!droid?'<a class="circle" href="tel:'+esc(v.replace(/[^+\d]/g,''))+'" aria-label="Zadzwoń">'+ic('phone',19)+'</a>':'')+'</div>').join('')+'</div><p class="caption">Stuknij wiersz, żeby skopiować.</p>'+btn('cardedit',ic('edit',18)+'Edytuj','ghost')+'</div>',c.name,c)
+}
+function cardForm(){
+const c=car(),k=c.karta,f=(t,n,max,hint,more='')=>field(t,n,k[n],'maxlength="'+max+'" autocomplete="off" placeholder="'+hint+'" '+more);
+form('Karta auta','<p class="caption">Wpisz tylko to, co chcesz mieć pod ręką. Zobaczą to osoby, które mają dostęp do tego auta.</p>'+
+sec('wrench','Serwis',f('Olej silnikowy','olej',60,'np. 5W-30, 4,3 l')+f('Kod lakieru','lakier',40,'np. LY9B'))+
+sec('tire','Koła',f('Rozmiar opon','opony',60,'np. 205/55 R16')+two(f('Przód (bar)','przod',12,'np. 2,3','inputmode="decimal"'),f('Tył (bar)','tyl',12,'np. 2,1','inputmode="decimal"')))+
+sec('shield','Polisa i pomoc',f('Numer polisy','polisa',60,'Opcjonalnie')+f('Telefon assistance','tel',24,'np. 22 123 45 67','type="tel" pattern="[+0-9 ()\\-]{3,}" title="Wpisz numer telefonu"'))+
+sec('edit','Inne','<label class="field">Notatka<textarea class="auto" name="uwagi" rows="2" maxlength="500" placeholder="np. żarówki H7, akumulator 70 Ah, pióra 60 i 45 cm">'+esc(k.uwagi)+'</textarea></label>'),d=>{
+store.saveCard(c.id,d).catch(e=>notify(e.code==='permission-denied'?'Karta nie została zapisana. Wklej w Firebase najnowsze reguły.':problem(e)));done('Zapisano kartę auta')
 })
 }
 function editCar(id,onlyPhoto=false){
@@ -829,7 +845,7 @@ document.addEventListener('click',()=>requestAnimationFrame(fitText));document.a
 document.addEventListener('click',ev=>{
 const el=ev.target.closest('button[data-a]');if(!el)return;
 const [key,x,y]=el.dataset.a.split(':');
-if(!cars.length&&['entry','entryask','remind','remindask','mileage','photo','report','choose','scan'].includes(key))return editCar();
+if(!cars.length&&['entry','entryask','remind','remindask','mileage','photo','report','choose','scan','card'].includes(key))return editCar();
 switch(key){
 case 'close':dlg.close();break;
 case 'page':navigate(x);break;
@@ -841,6 +857,9 @@ case 'changepass':show('Zmienić hasło?','<div class="stack"><p class="note">Na
 case 'changepassok':el.disabled=true;store.resetPassword(store.me().email).then(()=>{dlg.close();notify('Link jest już w drodze')}).catch(e=>{dlg.close();notify(problem(e))});break;
 case 'appqr':appQr();break;
 case 'copy':copy(APP_URL);break;
+case 'card':if(x&&x!==car().id&&byId(x)){select(x);render(false)}cardSheet();break;
+case 'cardedit':cardForm();break;
+case 'cardcopy':copy(x==='vin'?car().vin:cardRows(car()).find(r=>r[0]===x)?.[2]||'');break;
 case 'vin':copy(car().vin,'Skopiowano numer VIN');break;
 case 'install':installSheet();break;
 case 'installnow':updates.prompt?.prompt();updates.prompt=null;dlg.close();break;

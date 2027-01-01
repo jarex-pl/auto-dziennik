@@ -1,5 +1,8 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.9.0", date: "2027-01-01", changes: [
+    "Karta auta: olej, opony, ciśnienie, kod lakieru, polisa i assistance w jednym miejscu. Stuknięcie kopiuje."
+  ] },
   { version: "1.8.5", date: "2027-01-01", changes: [
     "Garaż: karta auta bez imion innych osób. Z kim dzielisz auto, sprawdzisz w menu z trzema kropkami."
   ] },

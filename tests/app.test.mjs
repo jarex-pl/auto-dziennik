@@ -143,6 +143,13 @@ await step('długa nazwa i opis widoczne w całości', async () => {
   const t = await whole('title'); assert.ok(t[0] && t[1] > one, 'nazwa w dwóch wierszach'); const before = (await whole('note'))[1]; await a.p.click('#dialog [name=note]'); assert.ok((await whole('note'))[1] > before, 'opis rośnie po stuknięciu');
   await a.set('note', 'Wentylatory pracują cały czas nawet po wyłączeniu stacyjki. '.repeat(10)); assert.ok((await whole('note'))[0], 'cały opis widoczny'); await a.shot('dlugi-opis'); await a.tap('close');
 });
+await step('karta auta: zapis, kopiowanie, edycja', async () => {
+  await a.tap('page:home'); await a.tap('card'); await a.set('olej', '0W-20, 3,6 l'); await a.set('opony', '205/55 R16'); await a.set('przod', '2,3'); await a.set('tyl', '2,1'); await a.set('tel', '22 123 45 67'); await a.shot('karta-formularz'); await a.ok(); await a.see('Zapisano kartę auta', '#toast');
+  await a.p.reload(); await a.see('Karta auta'); await a.tap('card'); await a.see('przód 2,3 · tył 2,1', '#dialog'); assert.equal(await a.p.getAttribute('#dialog a[href^="tel:"]', 'href'), 'tel:221234567'); await a.shot('karta');
+  await a.tap('cardcopy:olej'); await a.see('Skopiowano', '#toast'); assert.equal(await a.p.evaluate(() => navigator.clipboard.readText()), '0W-20, 3,6 l');
+  await a.tap('cardedit'); await a.set('opony', ''); await a.set('polisa', 'PZU <1>'); await a.ok(); await a.tap('card'); await a.see('PZU <1>', '#dialog'); assert.ok(!(await a.p.innerText('#dialog')).includes('Rozmiar opon')); await a.tap('close');
+  await a.tap('page:car'); await a.car('card'); await a.see('0W-20', '#dialog'); await a.tap('close');
+});
 await step('dane zostają po zamknięciu i otwarciu', async () => { await a.tap('page:cost'); await a.p.reload(); await a.see('Toyota Test', '.hero'); await a.tap('page:book'); await a.see('1 200 zł'); });
 await step('praca bez internetu', async () => {
   await a.p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active && (await caches.keys()).length > 0);
@@ -164,7 +171,7 @@ await step('kopia zapasowa: zapis, złe hasło, wczytanie', async () => {
   await a.set('p1', 'kopia-haslo'); await a.ok(); await a.see('masz już to auto', '#dialog'); await a.p.check('#dialog [name=c0]'); await a.ok(); await a.closed();
   await a.p.waitForFunction(() => document.querySelectorAll('#main .carcard').length === 2);
   await a.p.locator('#main .cc-main').nth(1).click(); await a.see('Toyota Test', '.hero'); await a.p.evaluate(() => { window.drugie = document.querySelector('.dotbar .on').dataset.a; }); await a.tap('remall'); await a.see('lub 60 200 km'); await a.tap('page:book'); await a.see('Mycie auta');
-  await a.tap('page:home'); await a.p.click('.hero .platebtn'); await a.set('name', 'Auto z kopii'); await a.ok(); await a.see('Auto z kopii'); await a.see('Miga w kopii', '.problems');
+  await a.tap('page:home'); await a.p.click('.hero .platebtn'); await a.set('name', 'Auto z kopii'); await a.ok(); await a.see('Auto z kopii'); await a.see('Miga w kopii', '.problems'); await a.tap('card'); await a.see('0W-20, 3,6 l', '#dialog'); await a.tap('close');
   await a.tap('page:car'); await a.open('Toyota Test'); await a.see('Toyota Test', '.hero');
 });
 
