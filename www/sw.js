@@ -1,5 +1,5 @@
 // Plik tworzony przez `npm run build`. Nie edytuj ręcznie.
-const CACHE = 'autodziennik-1.9.0-eef615560c';
+const CACHE = 'autodziennik-1.9.1-2459d41473';
 // Plik i jego odcisk. Przy aktualizacji pobierają się tylko pliki, które naprawdę się zmieniły.
 const HASHES = {
  "./": "sha256-W6jknm91sIBx2gyfEzCR2Q0gQ68unK2nqXAIpcAnIv0=",
@@ -14,13 +14,13 @@ const HASHES = {
  "js/ai-panel.js": "sha256-RDm+mbjSG+iqP4f0yjPeBJTLHojMnj2HQlmVHAvBEiA=",
  "js/ai-tasks.js": "sha256-i3mq0kb48o4SiDf7ooOUcd1zYFGN+4k/+3me4j6p+xg=",
  "js/ai.js": "sha256-3ovEZPvqajTt/+EvMxPiubSABTEjx+a1j/+bRuAMSRk=",
- "js/app.js": "sha256-khSfYW8r9Hd1WZVofC7uq+B/5mSwM41Z6mdGpN6m50A=",
+ "js/app.js": "sha256-7XdtVR587RzI5mK+mHt+Zrp2+ig9eSvS1Qfbr3kB7E8=",
  "js/backup.js": "sha256-LGjsV6OMUWHTedliG4AyxZ+G/EQ8cyDcrDKD+g/kZvs=",
  "js/config.js": "sha256-e/UM14SxzT8IJPvhE1cKA7SIui5HY/Yw/6B96Qqk+9o=",
  "js/scan.js": "sha256-J1ZNt6zvJcSApBLuuiTI1HlV6tDGX3dIwndCEjFcwHc=",
  "js/store.js": "sha256-yGenYWJ0WJdxwbo1SWVZ/MrGtWtn+jg5JA/2zOnUuoo=",
  "js/updates.js": "sha256-SKzxrzx93xat2F5eGcOm+vlWFpTgS92qRqWDzDLGTMg=",
- "js/version.js": "sha256-IAQd33IlkFNgq/BW6QYfLnFDuCL1yAuIyWSXj8lhtiA=",
+ "js/version.js": "sha256-BEiI+U7fh7tE0syicHog3F4zOXWlqnxrAq1kHMU/JJA=",
  "lib/autotable.min.js": "sha256-g92OWuKUNr09PvT0qRUSWzlRJkmUwl3gNZ0/vRBavhU=",
  "lib/fonts.js": "sha256-6sgoHlARHLeoUdaVdxN9KbPlKwKikVDzqO80larQ5qQ=",
  "lib/jspdf.umd.min.js": "sha256-5lUfzcMvCdaFOyxRJtGNAdlEfg2mGKQaEevu4PbCDVQ=",

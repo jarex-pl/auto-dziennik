@@ -242,7 +242,9 @@ return '<div class="start"><h1>Twój garaż jest pusty</h1><p>Dodaj pierwsze aut
 function welcomePage(){
 return '<div class="start"><div class="pic">'+photo({pic:0})+'</div><div class="brand"><span class="logo"><i></i><i></i><i></i></span><span>Auto<i>Dziennik</i></span></div><p>Historia, koszty i terminy Twoich aut. Na każdym telefonie te same dane.</p><div class="stack">'+btn('login',ic('lock',20)+'Wczytaj moje dane')+btn('newbase',ic('plus',21)+'Utwórz nową bazę','ghost')+btn('join',ic('users',19)+'Mam kod wspólnego auta','txtbtn')+'</div></div>'
 }
+let backSync=()=>{}; // pilnuje klawisza cofania, patrz niżej
 function render(reset=true){
+backSync();
 idx=Math.max(0,Math.min(idx,cars.length-1));
 if(day()!==today){today=day();year=Number(today.slice(0,4))}
 if(leaving||signed===null||signed&&!ready){$('#head').hidden=$('#mobile').hidden=true;lastHtml='';main.innerHTML='<div class="splash" role="status"><span class="logo"><i></i><i></i><i></i></span><p>Wczytuję…</p></div>';return}
@@ -954,6 +956,19 @@ main.addEventListener('touchstart',ev=>{start=ev.target.closest('.view')&&ev.tou
 main.addEventListener('touchend',ev=>{if(!start)return;const dx=ev.changedTouches[0].clientX-start.clientX,dy=ev.changedTouches[0].clientY-start.clientY;start=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){select(cars[(idx+(dx<0?1:-1)+cars.length)%cars.length].id);render(false)}},{passive:true});
 dlg.addEventListener('click',ev=>{if(ev.target!==dlg)return;let r=dlg.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)dlg.close()});
 dlg.addEventListener('close',()=>{if(!dlg.open)dlg.replaceChildren()});
+/** Klawisz cofania na telefonie w wersji z przeglądarki (instalka ma własną obsługę): zamyka okno, potem wraca do strony głównej, a dopiero stamtąd zamyka aplikację. */
+if(!droid&&matchMedia('(pointer:coarse)').matches){
+const away=()=>!!signed&&cars.length>0&&page!==startPage();let sync=()=>{};backSync=()=>sync();
+if('CloseWatcher' in window){ // nowsze przeglądarki: okna zamykają się same, pilnujemy tylko stron
+let watch=null;
+sync=()=>{if(away()&&!watch){watch=new CloseWatcher();watch.onclose=()=>{watch=null;window.autoBack();sync()}}else if(!away()&&watch){const w=watch;watch=null;w.onclose=null;w.destroy()}};
+}else{ // starsze: dodatkowy krok w historii przeglądarki. Nigdy nie cofamy go sami, bo po odświeżeniu mogłoby to zamknąć aplikację
+const step=()=>!!window.history.state?.cofanie;
+sync=()=>{if((away()||dlg.open||$('#dialog2').open)&&!step())window.history.pushState({cofanie:1},'')};
+addEventListener('popstate',()=>{if(step())return;if(!window.autoBack())notify('Cofnij jeszcze raz, żeby wyjść');sync()});
+}
+document.addEventListener('click',()=>setTimeout(sync));for(const d of [dlg,$('#dialog2')])d.addEventListener('close',()=>setTimeout(sync));
+}
 // ---------- dane na żywo ----------
 function refresh(){
 if(document.activeElement?.id==='query'&&page==='book'&&cars.length){header();$('#results').innerHTML=results();return}

@@ -1,5 +1,8 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.9.1", date: "2027-01-01", changes: [
+    "Poprawka: klawisz cofania działa tak samo na każdym telefonie. Zamyka okno, potem wraca do Garażu, a dopiero stamtąd zamyka aplikację."
+  ] },
   { version: "1.9.0", date: "2027-01-01", changes: [
     "Karta auta: olej, opony, ciśnienie, kod lakieru, polisa i assistance w jednym miejscu. Stuknięcie kopiuje."
   ] },

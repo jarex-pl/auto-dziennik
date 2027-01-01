@@ -4,7 +4,7 @@ import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
 import { join, extname, normalize } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 
 const FULL = process.env.BEZ_BAZY !== '1'; // BEZ_BAZY=1: sam interfejs, gdy emulator Firestore jest niedostępny
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -149,6 +149,17 @@ await step('karta auta: zapis, kopiowanie, edycja', async () => {
   await a.tap('cardcopy:olej'); await a.see('Skopiowano', '#toast'); assert.equal(await a.p.evaluate(() => navigator.clipboard.readText()), '0W-20, 3,6 l');
   await a.tap('cardedit'); await a.set('opony', ''); await a.set('polisa', 'PZU <1>'); await a.ok(); await a.closed(); await a.p.waitForTimeout(500); await a.tap('card'); await a.see('PZU <1>', '#dialog'); assert.ok(!(await a.p.innerText('#dialog')).includes('Rozmiar opon')); await a.tap('close');
   await a.tap('page:car'); await a.car('card'); await a.see('0W-20', '#dialog'); await a.tap('close');
+});
+await step('klawisz cofania w przeglądarce: okno, strona główna, dopiero potem wyjście', async () => {
+  for (const old of [false, true]) {
+    const ctx = await browser.newContext({ ...devices['Galaxy S9+'], locale: 'pl-PL' }), p = await ctx.newPage(); if (old) await ctx.addInitScript(() => { delete window.CloseWatcher; });
+    const back = () => (old ? p.goBack() : p.keyboard.press('Escape')), at = (h) => p.waitForFunction((h) => document.querySelector(h) && !document.querySelector('#dialog').open, h), tap = (x) => p.locator(`button[data-a="${x}"]:visible`).first().click();
+    await p.goto(URL0); await tap('newbase'); for (const [n, v] of [['name', 'Cofanie'], ['email', `cofanie${old}${stamp}@example.com`], ['password', PASS]]) await p.fill(`#dialog [name="${n}"]`, v); await p.click('#dialog [type=submit]'); await p.waitForSelector('#main button[data-a=editcar]'); await at('#main');
+    await tap('editcar'); await p.fill('#dialog [name=name]', 'Auto'); await p.click('#dialog [type=submit]'); await at('#main .hero');
+    assert.equal(await p.evaluate(() => 'CloseWatcher' in window), !old); assert.ok(await p.evaluate(() => matchMedia('(pointer:coarse)').matches)); const len = () => p.evaluate(() => window.history.length), n = await len();
+    await tap('page:book'); await at('#query'); await tap('account'); await p.waitForSelector('#dialog[open]'); await back(); await at('#query'); await back(); await at('#main .hero'); if (!old) assert.equal(await len(), n);
+    await tap('page:cost'); await p.reload(); await at('#main .hero'); await tap('page:book'); await at('#query'); await back(); await at('#main .hero'); assert.ok(p.url().startsWith(URL0)); await ctx.close();
+  }
 });
 await step('dane zostają po zamknięciu i otwarciu', async () => { await a.tap('page:cost'); await a.p.reload(); await a.see('Toyota Test', '.hero'); await a.tap('page:book'); await a.see('1 200 zł'); });
 await step('praca bez internetu', async () => {
