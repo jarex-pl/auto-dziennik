@@ -1,5 +1,5 @@
 // Plik tworzony przez `npm run build`. Nie edytuj ręcznie.
-const CACHE = 'autodziennik-1.9.0-5845c9c9e6';
+const CACHE = 'autodziennik-1.9.0-eef615560c';
 // Plik i jego odcisk. Przy aktualizacji pobierają się tylko pliki, które naprawdę się zmieniły.
 const HASHES = {
  "./": "sha256-W6jknm91sIBx2gyfEzCR2Q0gQ68unK2nqXAIpcAnIv0=",
@@ -14,7 +14,7 @@ const HASHES = {
  "js/ai-panel.js": "sha256-RDm+mbjSG+iqP4f0yjPeBJTLHojMnj2HQlmVHAvBEiA=",
  "js/ai-tasks.js": "sha256-i3mq0kb48o4SiDf7ooOUcd1zYFGN+4k/+3me4j6p+xg=",
  "js/ai.js": "sha256-3ovEZPvqajTt/+EvMxPiubSABTEjx+a1j/+bRuAMSRk=",
- "js/app.js": "sha256-sP42z6PxUel/WkvaqM6yI01VSZXhlWiN2QR6Ul+TDGU=",
+ "js/app.js": "sha256-khSfYW8r9Hd1WZVofC7uq+B/5mSwM41Z6mdGpN6m50A=",
  "js/backup.js": "sha256-LGjsV6OMUWHTedliG4AyxZ+G/EQ8cyDcrDKD+g/kZvs=",
  "js/config.js": "sha256-e/UM14SxzT8IJPvhE1cKA7SIui5HY/Yw/6B96Qqk+9o=",
  "js/scan.js": "sha256-J1ZNt6zvJcSApBLuuiTI1HlV6tDGX3dIwndCEjFcwHc=",

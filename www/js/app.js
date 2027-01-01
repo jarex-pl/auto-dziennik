@@ -530,7 +530,7 @@ const c=car(),k=c.karta,f=(t,n,max,hint,more='')=>field(t,n,k[n],'maxlength="'+m
 form('Karta auta','<p class="caption">Wpisz tylko to, co chcesz mieć pod ręką. Zobaczą to osoby, które mają dostęp do tego auta.</p>'+
 sec('wrench','Serwis',f('Olej silnikowy','olej',60,'np. 5W-30, 4,3 l')+f('Kod lakieru','lakier',40,'np. LY9B'))+
 sec('tire','Koła',f('Rozmiar opon','opony',60,'np. 205/55 R16')+two(f('Przód (bar)','przod',12,'np. 2,3','inputmode="decimal"'),f('Tył (bar)','tyl',12,'np. 2,1','inputmode="decimal"')))+
-sec('shield','Polisa i pomoc',f('Numer polisy','polisa',60,'Opcjonalnie')+f('Telefon assistance','tel',24,'np. 22 123 45 67','type="tel" pattern="[+0-9 ()\\-]{3,}" title="Wpisz numer telefonu"'))+
+sec('shield','Polisa i pomoc',f('Numer polisy','polisa',60,'Opcjonalnie')+f('Telefon assistance','tel',24,'np. 22 123 45 67','type="tel" pattern="[+0-9 \\(\\)\\-]{3,}" title="Wpisz numer telefonu"'))+
 sec('edit','Inne','<label class="field">Notatka<textarea class="auto" name="uwagi" rows="2" maxlength="500" placeholder="np. żarówki H7, akumulator 70 Ah, pióra 60 i 45 cm">'+esc(k.uwagi)+'</textarea></label>'),d=>{
 store.saveCard(c.id,d).catch(e=>notify(e.code==='permission-denied'?'Karta nie została zapisana. Wklej w Firebase najnowsze reguły.':problem(e)));done('Zapisano kartę auta')
 })
