@@ -1,5 +1,8 @@
 // Numer wersji i historia aktualizacji. Nowe wydanie: dopisz wpis na górze i uruchom `npm run build`.
 export const CHANGELOG = [
+  { version: "1.8.2", date: "2027-01-01", changes: [
+    "Historia jest gęstsza: mniejsza czcionka i odstępy, więc na ekranie mieści się więcej wpisów."
+  ] },
   { version: "1.8.1", date: "2027-01-01", changes: [
     "Długa nazwa i opis są widoczne w całości: pola same rosną, a opis po stuknięciu dostaje więcej miejsca.",
     "Mniejsza czcionka w polach formularzy."

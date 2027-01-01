@@ -146,9 +146,11 @@ function problemCard(e){
 const f=fixTerm(e);
 return '<div class="probcard">'+btn('state:'+e.id,badge(e.t,'#ffc177')+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+dt(e.date)+(e.cost?sep+money(e.cost):'')+'</small></span>'+stateChip(e),'item')+(e.dane.prob?'<p>'+esc(e.dane.prob)+'</p>':'')+(f?'<p class="belled">'+ic('calendar',15)+'Nowy termin: '+esc(termText(f))+'</p>':'')+'<div class="two">'+btn(f?'remind:'+f.id:'refix:'+e.id,f?'Zobacz termin':'Nowy termin','ghost')+btn('fixed:'+e.id,ic('check',18)+okWord(e.t))+'</div></div>'
 }
-function record(e){
+/** Wiersz wpisu. short: gęsta lista w Historii, gdzie rok stoi już w nagłówku miesiąca. */
+function record(e,short){
+short=short===true;const when=s=>dt(s,!short);
 const bell=car().rem.find(k=>k.src==='w:'+e.id);
-return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small>'+dt(e.date)+(e.km?sep+loc(e.km)+' km':'')+(e.by&&!isMe(e.by)?sep+esc(personName(e.by)):'')+'</small>'+(e.until?'<small>Ważne do '+dt(e.until,true)+'</small>':'')+(bell?'<small class="belled">'+ic('bell',14)+dt(bell.date,true)+(bell.time?', '+bell.time:'')+'</small>':'')+stateChip(e)+(stateOf(e)==='problem'&&e.dane.prob?'<small class="prob">'+esc(e.dane.prob)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
+return btn('entry:'+e.id,badge(e.t)+'<span class="grow"><b class="ell">'+esc(e.title)+'</b><small class="meta"><span>'+(short?dt(e.date).replace(/\s\d{4}.*$/,''):dt(e.date))+(e.km?sep+loc(e.km)+' km':'')+(e.by&&!isMe(e.by)?sep+esc(personName(e.by)):'')+'</span>'+(short?stateChip(e):'')+'</small>'+(e.until?'<small>Ważne do '+when(e.until)+'</small>':'')+(bell?'<small class="belled">'+ic('bell',short?12:14)+when(bell.date)+(bell.time?', '+bell.time:'')+'</small>':'')+(short?'':stateChip(e))+(stateOf(e)==='problem'&&e.dane.prob?'<small class="prob">'+esc(e.dane.prob)+'</small>':'')+'</span><span class="sum">'+money(e.cost)+'</span>','item')
 }
 function urgent(e,c=car()){return (e.date&&diff(e.date)<=14)||(e.km&&e.km-kmOf(c)<=500)}
 /** Jak pilny jest termin: im mniej, tym pilniejszy (dni, a kilometry przeliczone na dni). */
@@ -198,13 +200,13 @@ return heading('Terminy',addButton('remindask','Dodaj termin'))+(cars.length>1?'
 function chips(arr,sel,a){return '<div class="filters">'+arr.map(([k,t])=>btn(a+':'+k,t,'chip '+(sel===k?'sel':''))).join('')+'</div>'}
 const years=()=>[['all','Cały okres'],...Array.from(new Set([String(year),...car().entries.map(e=>e.date.slice(0,4))])).sort().reverse().map(y=>[y,y])];
 function history(){
-return heading('Historia',addButton())+'<div class="stack"><div class="searchrow"><div class="search">'+ic('search',20)+'<input type="search" id="query" placeholder="Szukaj w historii" aria-label="Szukaj w historii" value="'+esc(q)+'"></div>'+btn('report',ic('pdf',20)+'PDF','ghost','Raport PDF')+'</div>'+chips([['all','Wszystkie'],...Object.keys(types).map(t=>[t,types[t][0]])],ft,'filter')+'</div>'+(histPeriod!=='all'?btn('everyyear','Rok '+histPeriod+ic('x',16),'txtbtn'):'')+'<div id="results">'+results()+'</div>';
+return '<div class="dense">'+heading('Historia',addButton())+'<div class="stack"><div class="searchrow"><div class="search">'+ic('search',20)+'<input type="search" id="query" placeholder="Szukaj w historii" aria-label="Szukaj w historii" value="'+esc(q)+'"></div>'+btn('report',ic('pdf',20)+'PDF','ghost','Raport PDF')+'</div>'+chips([['all','Wszystkie'],...Object.keys(types).map(t=>[t,types[t][0]])],ft,'filter')+'</div>'+(histPeriod!=='all'?btn('everyyear','Rok '+histPeriod+ic('x',16),'txtbtn'):'')+'<div id="results">'+results()+'</div></div>';
 }
 function results(){
 const list=sorted(selected(histPeriod).filter(e=>(ft==='all'||e.t===ft)&&[e.title,e.note,types[e.t][0],e.km||'',e.km?loc(e.km)+' km':'',money(e.cost),e.l?loc(e.l,2)+' l':'',dt(e.date,true)].join(' ').replaceAll('\u00a0',' ').toLowerCase().includes(q.trim().toLowerCase())));
 return [...new Set(list.map(e=>e.date.slice(0,7)))].map(k=>{
 let m=new Date(k+'-01T12:00:00').toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
-return '<section class="group"><h3>'+m[0].toUpperCase()+m.slice(1)+'</h3><div class="panel">'+list.filter(e=>e.date.startsWith(k)).map(record).join('')+'</div></section>'}).join('')||empty('Brak wpisów dla wybranych kryteriów.');
+return '<section class="group"><h3>'+m[0].toUpperCase()+m.slice(1)+'</h3><div class="panel">'+list.filter(e=>e.date.startsWith(k)).map(e=>record(e,true)).join('')+'</div></section>'}).join('')||empty('Brak wpisów dla wybranych kryteriów.');
 }
 function costs(){
 const a=selected(period),total=sum(a),parts=Object.keys(types).map(t=>[t,sum(a.filter(e=>e.t===t))]).filter(v=>v[1]).sort((a,b)=>b[1]-a[1]);
